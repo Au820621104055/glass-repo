@@ -83,7 +83,7 @@ fun AppMenu(
         GlassPanel(
             modifier = Modifier.width(360.dp),
             corner = 30.dp,
-            tint = Color(0x26FFFFFF),
+            tint = Glass.MenuTint,
         ) {
             Column(
                 modifier = Modifier.padding(22.dp),

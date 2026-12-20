@@ -7,13 +7,15 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 
 /** Tiny hand-drawn icons, which avoids pulling in an icon library. */
-enum class Glyph { Grid, Gear, Palette, Mic, Input }
+enum class Glyph { Grid, Gear, Palette, Mic, Input, Home, Search, Play, Previous, Next }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier) {
@@ -24,52 +26,13 @@ fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier) {
             Glyph.Palette -> drawPalette(color)
             Glyph.Mic -> drawMic(color)
             Glyph.Input -> drawInput(color)
+            Glyph.Home -> drawHome(color)
+            Glyph.Search -> drawSearch(color)
+            Glyph.Play -> drawPlay(color)
+            Glyph.Previous -> drawSkip(color, forward = false)
+            Glyph.Next -> drawSkip(color, forward = true)
         }
     }
-}
-
-private fun DrawScope.drawInput(color: Color) {
-    val r = size.minDimension / 2f
-    val c = center
-    val stroke = r * 0.14f
-    // Screen frame, with an arrow coming in from the left.
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(c.x - r * 0.30f, c.y - r * 0.80f),
-        size = Size(r * 1.15f, r * 1.60f),
-        cornerRadius = CornerRadius(r * 0.18f),
-        style = Stroke(width = stroke),
-    )
-    drawLine(color, Offset(c.x - r * 0.95f, c.y), Offset(c.x + r * 0.40f, c.y), strokeWidth = stroke, cap = StrokeCap.Round)
-    drawLine(color, Offset(c.x + r * 0.40f, c.y), Offset(c.x + r * 0.05f, c.y - r * 0.35f), strokeWidth = stroke, cap = StrokeCap.Round)
-    drawLine(color, Offset(c.x + r * 0.40f, c.y), Offset(c.x + r * 0.05f, c.y + r * 0.35f), strokeWidth = stroke, cap = StrokeCap.Round)
-}
-
-private fun DrawScope.drawMic(color: Color) {
-    val r = size.minDimension / 2f
-    val c = center
-    val stroke = r * 0.14f
-    // Capsule.
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(c.x - r * 0.30f, c.y - r * 0.95f),
-        size = Size(r * 0.60f, r * 1.10f),
-        cornerRadius = CornerRadius(r * 0.30f),
-    )
-    // Cradle.
-    val arc = r * 0.55f
-    drawArc(
-        color = color,
-        startAngle = 0f,
-        sweepAngle = 180f,
-        useCenter = false,
-        topLeft = Offset(c.x - arc, c.y - r * 0.10f - arc),
-        size = Size(arc * 2f, arc * 2f),
-        style = Stroke(width = stroke, cap = StrokeCap.Round),
-    )
-    // Stand.
-    drawLine(color, Offset(c.x, c.y + r * 0.45f), Offset(c.x, c.y + r * 0.85f), strokeWidth = stroke, cap = StrokeCap.Round)
-    drawLine(color, Offset(c.x - r * 0.30f, c.y + r * 0.88f), Offset(c.x + r * 0.30f, c.y + r * 0.88f), strokeWidth = stroke, cap = StrokeCap.Round)
 }
 
 private fun DrawScope.drawGrid(color: Color) {
@@ -118,5 +81,110 @@ private fun DrawScope.drawPalette(color: Color) {
         useCenter = true,
         topLeft = Offset(c.x - inner, c.y - inner),
         size = Size(inner * 2f, inner * 2f),
+    )
+}
+
+private fun DrawScope.drawMic(color: Color) {
+    val r = size.minDimension / 2f
+    val c = center
+    val stroke = r * 0.14f
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(c.x - r * 0.30f, c.y - r * 0.95f),
+        size = Size(r * 0.60f, r * 1.10f),
+        cornerRadius = CornerRadius(r * 0.30f),
+    )
+    val arc = r * 0.55f
+    drawArc(
+        color = color,
+        startAngle = 0f,
+        sweepAngle = 180f,
+        useCenter = false,
+        topLeft = Offset(c.x - arc, c.y - r * 0.10f - arc),
+        size = Size(arc * 2f, arc * 2f),
+        style = Stroke(width = stroke, cap = StrokeCap.Round),
+    )
+    drawLine(color, Offset(c.x, c.y + r * 0.45f), Offset(c.x, c.y + r * 0.85f), strokeWidth = stroke, cap = StrokeCap.Round)
+    drawLine(color, Offset(c.x - r * 0.30f, c.y + r * 0.88f), Offset(c.x + r * 0.30f, c.y + r * 0.88f), strokeWidth = stroke, cap = StrokeCap.Round)
+}
+
+private fun DrawScope.drawInput(color: Color) {
+    val r = size.minDimension / 2f
+    val c = center
+    val stroke = r * 0.14f
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(c.x - r * 0.30f, c.y - r * 0.80f),
+        size = Size(r * 1.15f, r * 1.60f),
+        cornerRadius = CornerRadius(r * 0.18f),
+        style = Stroke(width = stroke),
+    )
+    drawLine(color, Offset(c.x - r * 0.95f, c.y), Offset(c.x + r * 0.40f, c.y), strokeWidth = stroke, cap = StrokeCap.Round)
+    drawLine(color, Offset(c.x + r * 0.40f, c.y), Offset(c.x + r * 0.05f, c.y - r * 0.35f), strokeWidth = stroke, cap = StrokeCap.Round)
+    drawLine(color, Offset(c.x + r * 0.40f, c.y), Offset(c.x + r * 0.05f, c.y + r * 0.35f), strokeWidth = stroke, cap = StrokeCap.Round)
+}
+
+private fun DrawScope.drawHome(color: Color) {
+    val r = size.minDimension / 2f
+    val c = center
+    val stroke = r * 0.15f
+    val roof = Path().apply {
+        moveTo(c.x - r * 0.85f, c.y - r * 0.05f)
+        lineTo(c.x, c.y - r * 0.82f)
+        lineTo(c.x + r * 0.85f, c.y - r * 0.05f)
+    }
+    drawPath(roof, color, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(c.x - r * 0.58f, c.y - r * 0.20f),
+        size = Size(r * 1.16f, r * 1.00f),
+        cornerRadius = CornerRadius(r * 0.12f),
+        style = Stroke(width = stroke),
+    )
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(c.x - r * 0.16f, c.y + r * 0.30f),
+        size = Size(r * 0.32f, r * 0.50f),
+        cornerRadius = CornerRadius(r * 0.06f),
+    )
+}
+
+private fun DrawScope.drawSearch(color: Color) {
+    val r = size.minDimension / 2f
+    val c = center
+    val stroke = r * 0.17f
+    drawCircle(color = color, radius = r * 0.52f, center = Offset(c.x - r * 0.15f, c.y - r * 0.15f), style = Stroke(width = stroke))
+    drawLine(color, Offset(c.x + r * 0.25f, c.y + r * 0.25f), Offset(c.x + r * 0.80f, c.y + r * 0.80f), strokeWidth = stroke, cap = StrokeCap.Round)
+}
+
+private fun DrawScope.drawPlay(color: Color) {
+    val r = size.minDimension / 2f
+    val c = center
+    val triangle = Path().apply {
+        moveTo(c.x - r * 0.45f, c.y - r * 0.70f)
+        lineTo(c.x + r * 0.70f, c.y)
+        lineTo(c.x - r * 0.45f, c.y + r * 0.70f)
+        close()
+    }
+    drawPath(triangle, color)
+}
+
+private fun DrawScope.drawSkip(color: Color, forward: Boolean) {
+    val r = size.minDimension / 2f
+    val c = center
+    val dir = if (forward) 1f else -1f
+    val triangle = Path().apply {
+        moveTo(c.x - dir * r * 0.55f, c.y - r * 0.60f)
+        lineTo(c.x + dir * r * 0.35f, c.y)
+        lineTo(c.x - dir * r * 0.55f, c.y + r * 0.60f)
+        close()
+    }
+    drawPath(triangle, color)
+    val barX = if (forward) c.x + r * 0.40f else c.x - r * 0.58f
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(barX, c.y - r * 0.60f),
+        size = Size(r * 0.18f, r * 1.20f),
+        cornerRadius = CornerRadius(r * 0.06f),
     )
 }

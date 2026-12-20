@@ -25,7 +25,7 @@ import java.util.Locale
 
 /** Wakes once per minute, exactly on the minute, and only while the home screen is visible. */
 @Composable
-private fun rememberMinuteTicker(): Long {
+fun rememberMinuteTicker(): Long {
     val owner = LocalLifecycleOwner.current
     val now by produceState(System.currentTimeMillis(), owner) {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -39,57 +39,60 @@ private fun rememberMinuteTicker(): Long {
     return now
 }
 
+class ClockText(val time: String, val amPm: String?, val date: String)
+
 @Composable
-fun ClockBlock(modifier: Modifier = Modifier) {
-    val now = rememberMinuteTicker()
+fun rememberClockText(now: Long): ClockText {
     val context = LocalContext.current
-    val text = remember(now) {
+    return remember(now) {
         val locale = Locale.getDefault()
         val date = Date(now)
         val is24h = DateFormat.is24HourFormat(context)
-        val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
         ClockText(
-            greeting = when (hour) {
-                in 5..11 -> "Good morning"
-                in 12..16 -> "Good afternoon"
-                in 17..21 -> "Good evening"
-                else -> "Good night"
-            },
             time = SimpleDateFormat(if (is24h) "HH:mm" else "h:mm", locale).format(date),
-            amPm = if (is24h) null else SimpleDateFormat("a", locale).format(date),
-            date = SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).format(date),
-        )
-    }
-
-    Column(modifier) {
-        GlassText(
-            text = text.greeting.uppercase(),
-            size = 13.sp,
-            color = Glass.TextSecondary,
-            weight = FontWeight.Medium,
-            letterSpacing = 2.sp,
-            modifier = Modifier.padding(start = 4.dp),
-        )
-        Row(verticalAlignment = Alignment.Bottom) {
-            GlassText(text = text.time, size = 84.sp, weight = FontWeight.Thin)
-            if (text.amPm != null) {
-                GlassText(
-                    text = text.amPm,
-                    size = 22.sp,
-                    color = Glass.TextSecondary,
-                    weight = FontWeight.Light,
-                    modifier = Modifier.padding(start = 8.dp, bottom = 18.dp),
-                )
-            }
-        }
-        GlassText(
-            text = text.date,
-            size = 20.sp,
-            color = Glass.TextSecondary,
-            weight = FontWeight.Light,
-            modifier = Modifier.padding(start = 4.dp),
+            amPm = if (is24h) null else SimpleDateFormat("a", locale).format(date).lowercase(locale),
+            date = SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale).format(date),
         )
     }
 }
 
-private class ClockText(val greeting: String, val time: String, val amPm: String?, val date: String)
+/** Time and date for the top of the sidebar (where the reference design has its logo). */
+@Composable
+fun CompactClock(now: Long, modifier: Modifier = Modifier) {
+    val text = rememberClockText(now)
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            GlassText(text = text.time, size = 36.sp, weight = FontWeight.Light)
+            if (text.amPm != null) {
+                GlassText(
+                    text = text.amPm,
+                    size = 14.sp,
+                    color = Glass.TextSecondary,
+                    modifier = Modifier.padding(start = 5.dp, bottom = 7.dp),
+                )
+            }
+        }
+        GlassText(text = text.date, size = 13.sp, color = Glass.TextSecondary)
+    }
+}
+
+fun greetingFor(now: Long): String {
+    val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
+    return when (hour) {
+        in 5..11 -> "Good morning"
+        in 12..16 -> "Good afternoon"
+        in 17..21 -> "Good evening"
+        else -> "Good night"
+    }
+}
+
+fun timeAgo(then: Long, now: Long): String {
+    val minutes = ((now - then) / 60_000L).coerceAtLeast(0L)
+    return when {
+        minutes < 1 -> "just now"
+        minutes < 60 -> "$minutes min ago"
+        minutes < 24 * 60 -> "${minutes / 60} h ago"
+        minutes < 48 * 60 -> "yesterday"
+        else -> "${minutes / (24 * 60)} days ago"
+    }
+}

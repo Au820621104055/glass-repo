@@ -1,8 +1,6 @@
 package com.glasshome.launcher.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,69 +16,53 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.glasshome.launcher.data.AppEntry
 
-/** Every installed app on a full-screen frosted sheet. A dot marks the apps pinned to Home. */
+/** Every installed app, inside the glass window. A gold dot marks the apps pinned to Home. */
 @Composable
-fun AllAppsScreen(
+fun AllAppsPage(
     apps: List<AppEntry>,
     pins: List<String>,
     gridState: LazyGridState,
     focus: FocusRegistry,
-    onLaunch: (AppEntry) -> Unit,
-    onMenu: (AppEntry) -> Unit,
+    handlers: HomeHandlers,
 ) {
     val pinned = remember(pins) { pins.toHashSet() }
-    Box(Modifier.fillMaxSize()) {
-        WallpaperBackdrop(LocalWallpaper.current, frosted = true)
-        Box(
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(top = 20.dp),
+    ) {
+        Row(
             Modifier
-                .fillMaxSize()
-                .background(Color(0x38000000)),
-        )
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(start = 56.dp, end = 56.dp, top = 36.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                GlassText("All apps", 34.sp, weight = FontWeight.Light)
-                GlassText(
-                    text = "${apps.size}",
-                    size = 18.sp,
-                    color = Glass.TextSecondary,
-                    modifier = Modifier.padding(start = 12.dp, bottom = 6.dp),
+            SectionTitle("All apps")
+            GlassText("${apps.size}", 13.sp, color = Glass.TextTertiary, modifier = Modifier.padding(start = 2.dp))
+            Spacer(Modifier.weight(1f))
+            GlassText("Hold OK for options", 12.sp, color = Glass.TextTertiary)
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(4),
+            state = gridState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(apps, key = { it.packageName }) { app ->
+                AppTile(
+                    app = app,
+                    focusRequester = focus[gridKey(app.packageName)],
+                    onClick = { handlers.onLaunch(app) },
+                    onMenu = { handlers.onMenu(app, true) },
+                    alwaysShowLabel = true,
+                    pinnedBadge = app.packageName in pinned,
                 )
-                Spacer(Modifier.weight(1f))
-                GlassText(
-                    text = "Hold OK for options",
-                    size = 14.sp,
-                    color = Glass.TextSecondary,
-                    modifier = Modifier.padding(bottom = 6.dp),
-                )
-            }
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(4),
-                state = gridState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 28.dp, bottom = 48.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                items(apps, key = { it.packageName }) { app ->
-                    AppTile(
-                        app = app,
-                        focusRequester = focus[gridKey(app.packageName)],
-                        onClick = { onLaunch(app) },
-                        onMenu = { onMenu(app) },
-                        alwaysShowLabel = true,
-                        pinnedBadge = app.packageName in pinned,
-                    )
-                }
             }
         }
     }

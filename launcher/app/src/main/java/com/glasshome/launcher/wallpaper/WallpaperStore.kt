@@ -205,6 +205,16 @@ class WallpaperStore private constructor(context: Context) {
         private const val FROST_H = 108
 
         private val PRESETS = listOf(
+            // Warm evening room: lamp glows left and right, plants above, wooden floor below.
+            Preset(
+                "lounge", 0xFF17100B.toInt(), listOf(
+                    Blob(0xD9C07A30.toInt(), 0.05f, 0.42f, 0.32f),
+                    Blob(0xB3E08A3A.toInt(), 0.96f, 0.62f, 0.26f),
+                    Blob(0xCC2E4A26.toInt(), 0.50f, 0.02f, 0.50f),
+                    Blob(0xB35C3B22.toInt(), 0.45f, 1.05f, 0.55f),
+                    Blob(0x80703F1E.toInt(), 0.80f, 0.18f, 0.30f),
+                ),
+            ),
             Preset(
                 "aurora", 0xFF0B1033.toInt(), listOf(
                     Blob(0xE01FB5A8.toInt(), 0.12f, 0.20f, 0.55f),

@@ -111,12 +111,15 @@ class HomeActivity : ComponentActivity(), HomeActions {
 
     override fun launchApp(app: AppEntry) {
         val category = if (app.isLeanback) Intent.CATEGORY_LEANBACK_LAUNCHER else Intent.CATEGORY_LAUNCHER
-        start(
-            Intent(Intent.ACTION_MAIN)
-                .addCategory(category)
-                .setComponent(app.component)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
-        )
+        val intent = Intent(Intent.ACTION_MAIN)
+            .addCategory(category)
+            .setComponent(app.component)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        if (tryStart(intent)) {
+            repository.recordLaunch(app.packageName)
+        } else {
+            Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_SHORT).show()
+        }
     }
 
     /** HDMI / antenna source list. Prefers the TV app over the stock launcher's own panel. */

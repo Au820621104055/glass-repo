@@ -27,6 +27,27 @@ class AppRepository private constructor(context: Context) {
     private val _loaded = MutableStateFlow(false)
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
+    private val _recents = MutableStateFlow(readRecents())
+    val recents: StateFlow<List<RecentApp>> = _recents.asStateFlow()
+
+    /** Remembers that an app was opened, for the Continue bar and the spotlight card. */
+    fun recordLaunch(packageName: String) {
+        val entry = RecentApp(packageName, System.currentTimeMillis())
+        val list = (listOf(entry) + _recents.value.filter { it.packageName != packageName }).take(MAX_RECENTS)
+        prefs.edit().putString(KEY_RECENTS, list.joinToString("|") { "${it.packageName},${it.time}" }).apply()
+        _recents.value = list
+    }
+
+    private fun readRecents(): List<RecentApp> =
+        prefs.getString(KEY_RECENTS, null)
+            ?.split('|')
+            ?.mapNotNull { item ->
+                val comma = item.lastIndexOf(',')
+                if (comma <= 0) null
+                else item.substring(comma + 1).toLongOrNull()?.let { RecentApp(item.substring(0, comma), it) }
+            }
+            ?: emptyList()
+
     suspend fun refresh() {
         val list = withContext(Dispatchers.IO) { queryApps() }
         _apps.value = list
@@ -80,6 +101,7 @@ class AppRepository private constructor(context: Context) {
                     component = ComponentName(pkg, activity.name),
                     isLeanback = leanback,
                     stamp = (activity.applicationInfo.sourceDir ?: "").hashCode(),
+                    category = activity.applicationInfo.category,
                 )
             }
         }
@@ -100,7 +122,9 @@ class AppRepository private constructor(context: Context) {
 
     companion object {
         private const val KEY_PINS = "pins"
+        private const val KEY_RECENTS = "recents"
         private const val DEFAULT_PIN_COUNT = 8
+        private const val MAX_RECENTS = 8
 
         // First-run order of the home row (only apps that are installed count).
         private val PREFERRED = listOf(

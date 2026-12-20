@@ -45,15 +45,26 @@ import kotlin.math.max
 
 /** Design tokens. All sizes are in a 960 x 540 dp canvas that is scaled to fit any TV. */
 object Glass {
-    val CardWidth = 176.dp
-    val CardHeight = 99.dp // 16:9, the shape of Android TV banners
-    val CardCorner = 16.dp
+    val CardWidth = 148.dp
+    val CardHeight = 83.dp // 16:9, the shape of Android TV banners
+    val CardCorner = 14.dp
+    val HeroArtWidth = 216.dp
+    val HeroArtHeight = 122.dp
     const val FocusScale = 1.10f
     const val FocusAnimMs = 170
 
     val TextPrimary = Color(0xF2FFFFFF)
     val TextSecondary = Color(0xA6FFFFFF)
+    val TextTertiary = Color(0x70FFFFFF)
     val Ink = Color(0xFF0E1116) // text on a focused (white) button
+    val Accent = Color(0xFFE9B872) // warm gold, used sparingly
+
+    // Warm, dark smoked glass (like visionOS windows over a living room).
+    val WindowTint = Color(0x9E17120E)
+    val SidebarTint = Color(0x0DFFFFFF)
+    val BarTint = Color(0xA617120E)
+    val MenuTint = Color(0xCC1A1612)
+    val Divider = Color(0x17FFFFFF)
 
     val Sans = FontFamily.SansSerif
 }
@@ -127,15 +138,15 @@ fun GlassPanel(
                 val radius = corner.toPx()
                 val stroke = 1.dp.toPx()
                 val border = Brush.linearGradient(
-                    0f to Color.White.copy(alpha = 0.38f),
-                    0.5f to Color.White.copy(alpha = 0.10f),
-                    1f to Color.White.copy(alpha = 0.22f),
+                    0f to Color.White.copy(alpha = 0.30f),
+                    0.5f to Color.White.copy(alpha = 0.08f),
+                    1f to Color.White.copy(alpha = 0.16f),
                     start = Offset.Zero,
                     end = Offset(size.width, size.height),
                 )
                 val sheen = Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = 0.10f),
-                    0.4f to Color.Transparent,
+                    0f to Color.White.copy(alpha = 0.07f),
+                    0.35f to Color.Transparent,
                 )
                 onDrawBehind {
                     wallpaper?.let { sampler.draw(this, it.frosted, radius) }
@@ -155,7 +166,7 @@ fun GlassPanel(
 }
 
 /** Draws a bitmap like ContentScale.Crop, with bilinear filtering. */
-private class CoverPainter {
+class CoverPainter {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private val matrix = Matrix()
 
