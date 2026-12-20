@@ -78,6 +78,17 @@ fun CleanSheet(focus: FocusRegistry) {
         focus[KEY_CLEAN_NOW].requestFocusSafely()
     }
 
+    // Back from the TV's "Allow USB debugging?" prompt: let the cleaner know (Cancel sends
+    // no answer) and put focus back on the button, where the result appears.
+    val resumeTick = rememberResumeTick()
+    val openedAt = remember { resumeTick }
+    LaunchedEffect(resumeTick) {
+        if (resumeTick == openedAt) return@LaunchedEffect
+        Cleaner.onHomeResumed()
+        index = 0
+        focus[KEY_CLEAN_NOW].requestFocusSafely()
+    }
+
     Box(
         Modifier
             .fillMaxSize()
@@ -153,7 +164,7 @@ fun CleanSheet(focus: FocusRegistry) {
                 CleanButton(
                     label = when (phase) {
                         CleanPhase.Cleaning -> "Cleaning\u2026"
-                        CleanPhase.Approving -> "Waiting for OK on the TV\u2026"
+                        CleanPhase.Approving -> "Waiting for Allow on the TV\u2026"
                         is CleanPhase.Done -> "Clean again"
                         is CleanPhase.Failed -> "Clean now"
                         CleanPhase.Idle -> "Clean now"
@@ -290,7 +301,7 @@ private fun StatusLine(phase: CleanPhase) {
     val text = when (phase) {
         CleanPhase.Idle -> ""
         CleanPhase.Cleaning -> "Closing idle apps\u2026"
-        CleanPhase.Approving -> "On the TV's prompt, tick \u201CAlways allow\u201D, then choose OK."
+        CleanPhase.Approving -> "On the TV's prompt, tick \u201CAlways allow from this computer\u201D, then choose Allow."
         is CleanPhase.Done -> describe(phase.result)
         is CleanPhase.Failed -> phase.message
     }

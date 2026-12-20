@@ -126,7 +126,7 @@ the default home screen. Press **Home** on the remote.
   - **Clear app cache too** (on by default) also deletes every app's cache files.
   - This TCL TV ignores close-app and cache requests from ordinary apps. Glass Home therefore uses
     the TV's own debugging service, and the first time the TV asks **"Allow USB debugging?"** for
-    Glass Home. Tick **Always allow** and choose **OK**.
+    Glass Home. Tick **Always allow from this computer** and choose **Allow**.
   - Glass Home only ever sends two commands through that connection: `am kill-all` and
     `pm trim-caches`.
   - To withdraw permission, go to **Settings → Device Preferences → Developer options → Revoke USB

@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Environment
 import android.os.Process
 import android.os.StatFs
+import android.os.SystemClock
 import android.os.storage.StorageManager
 import java.io.File
 import java.io.IOException
@@ -72,6 +73,18 @@ object Cleaner {
 
     private var loaded = false
 
+    /** When Home came back to the front while the TV's prompt was up (0 = not yet). */
+    @Volatile
+    private var promptClosedAt = 0L
+
+    /**
+     * Home is in front again. If the TV's prompt was showing, it has closed: Allow arrives
+     * within moments, so after a short grace period a missing answer means Cancel.
+     */
+    fun onHomeResumed() {
+        if (_phase.value == CleanPhase.Approving) promptClosedAt = SystemClock.elapsedRealtime()
+    }
+
     /** Called when the sheet opens: forget an old result and read fresh numbers. */
     fun onOpen(context: Context) {
         val app = context.applicationContext
@@ -111,8 +124,13 @@ object Cleaner {
         }
         adb.use {
             if (!adb.handshake()) {
+                promptClosedAt = 0L
                 _phase.value = CleanPhase.Approving
-                if (!adb.requestApproval(APPROVAL_TIMEOUT_MS)) {
+                val dismissed = {
+                    val closed = promptClosedAt
+                    closed != 0L && SystemClock.elapsedRealtime() - closed > PROMPT_GRACE_MS
+                }
+                if (!adb.requestApproval(APPROVAL_TIMEOUT_MS, dismissed)) {
                     return CleanPhase.Failed("Not allowed on the TV. Press Clean now to try again.")
                 }
                 _phase.value = CleanPhase.Cleaning
@@ -199,6 +217,7 @@ object Cleaner {
     private const val KEY_CACHE = "clear_cache"
     private const val KEY_APPROVED = "approved_once"
     private const val APPROVAL_TIMEOUT_MS = 90_000L
+    private const val PROMPT_GRACE_MS = 3_000L
 }
 
 /** "312 MB" / "1.4 GB". */

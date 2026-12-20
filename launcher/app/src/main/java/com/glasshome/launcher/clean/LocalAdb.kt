@@ -59,23 +59,31 @@ internal class LocalAdb private constructor(
         }
     }
 
-    /** Offers the public key: the TV shows its "Allow USB debugging?" prompt. */
-    fun requestApproval(timeoutMs: Long): Boolean {
+    /**
+     * Offers the public key: the TV shows its "Allow USB debugging?" prompt. Returns true once
+     * the user allows it; false on timeout or when [giveUp] says the prompt was dismissed
+     * (Cancel doesn't close the connection, so that has to be detected from the app side).
+     */
+    fun requestApproval(timeoutMs: Long, giveUp: () -> Boolean): Boolean {
         send(A_AUTH, AUTH_RSAPUBLICKEY, 0, key.publicKeyPayload)
         val deadline = SystemClock.elapsedRealtime() + timeoutMs
-        while (true) {
-            val left = deadline - SystemClock.elapsedRealtime()
-            if (left <= 0) return false
-            socket.soTimeout = left.coerceIn(1_000, Int.MAX_VALUE.toLong()).toInt()
-            val m = try {
-                read()
-            } catch (e: IOException) {
-                return false // declined, timed out or connection dropped
+        try {
+            while (true) {
+                // Poll instead of a read timeout, so a timeout never splits a message.
+                while (input.available() == 0) {
+                    if (SystemClock.elapsedRealtime() >= deadline || giveUp()) return false
+                    Thread.sleep(200)
+                }
+                socket.soTimeout = 5_000
+                if (read().command == A_CNXN) {
+                    connected = true
+                    return true
+                }
             }
-            if (m.command == A_CNXN) {
-                connected = true
-                return true
-            }
+        } catch (e: IOException) {
+            return false // connection dropped
+        } catch (e: InterruptedException) {
+            return false
         }
     }
 
