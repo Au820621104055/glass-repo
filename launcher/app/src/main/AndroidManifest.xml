@@ -4,8 +4,12 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
-    <!-- Shows "Wi-Fi" / "Ethernet" / "Offline" on the network pill. -->
+    <!-- Network pill: Wi-Fi network name / "Ethernet" / "Offline". Android only reveals the
+         Wi-Fi name to apps with location access (granted by `tv install`). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <!-- Read photos (Pictures / Download / DCIM) for the background picker. -->
     <uses-permission

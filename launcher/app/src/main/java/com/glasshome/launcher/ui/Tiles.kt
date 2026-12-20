@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -228,7 +229,15 @@ fun PillButton(glyph: Glyph, text: String, focusRequester: FocusRequester, onCli
         val fg = if (focused) palette.onFocused else palette.text
         Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             GlyphIcon(glyph, fg, Modifier.size(17.dp))
-            GlassText(text, 15.sp, color = fg, weight = FontWeight.Medium, modifier = Modifier.padding(start = 9.dp))
+            GlassText(
+                text,
+                15.sp,
+                color = fg,
+                weight = FontWeight.Medium,
+                modifier = Modifier
+                    .padding(start = 9.dp)
+                    .widthIn(max = 190.dp),
+            )
         }
     }
 }

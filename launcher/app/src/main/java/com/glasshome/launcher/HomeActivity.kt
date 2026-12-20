@@ -145,10 +145,14 @@ class HomeActivity : ComponentActivity(), HomeActions {
         )
     }
 
-    /** TCL keeps picture and sound-mode controls in its own Settings app. */
+    /**
+     * TCL keeps picture mode and sound mode in its Quick Panel (com.tcl.suspension). On this
+     * TV, Android's own Sound screen closes immediately, so the Quick Panel is the reliable
+     * place for both.
+     */
     override fun openPicture() {
         openFirst(
-            Intent().setClassName("com.tcl.settings", "com.tcl.settings.MainActivity"),
+            Intent(ACTION_TCL_QUICK_PANEL),
             Intent(Settings.ACTION_SETTINGS),
         )
     }
@@ -156,7 +160,11 @@ class HomeActivity : ComponentActivity(), HomeActions {
     override fun openSoundMode() = openPicture()
 
     override fun openSound() {
-        openFirst(Intent(Settings.ACTION_SOUND_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+        openFirst(
+            Intent(ACTION_TCL_QUICK_PANEL),
+            Intent(Settings.ACTION_SOUND_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS),
+        )
     }
 
     override fun openBluetooth() {
@@ -186,13 +194,13 @@ class HomeActivity : ComponentActivity(), HomeActions {
         Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_SHORT).show()
     }
 
-    /** HDMI / antenna source list. Prefers the TV app over the stock launcher's own panel. */
+    /** HDMI / antenna source list: TCL's own input selector, else the standard one. */
     override fun openInputs() {
-        val intent = Intent(ACTION_VIEW_INPUTS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val handlers = packageManager.queryIntentActivities(intent, 0).map { it.activityInfo.packageName }
+        val standard = Intent(ACTION_VIEW_INPUTS)
+        val handlers = packageManager.queryIntentActivities(standard, 0).map { it.activityInfo.packageName }
         val preferred = handlers.firstOrNull { it !in STOCK_LAUNCHERS } ?: handlers.firstOrNull()
-        if (preferred != null) intent.setPackage(preferred)
-        start(intent)
+        if (preferred != null) standard.setPackage(preferred)
+        openFirst(Intent(ACTION_TCL_VIEW_INPUTS), standard)
     }
 
     /**
@@ -240,6 +248,8 @@ class HomeActivity : ComponentActivity(), HomeActions {
 
     private companion object {
         const val ACTION_VIEW_INPUTS = "com.android.tv.action.VIEW_INPUTS"
+        const val ACTION_TCL_QUICK_PANEL = "com.tcl.suspension.action.main"
+        const val ACTION_TCL_VIEW_INPUTS = "com.tcl.suspension.VIEW_INPUTS"
         val STOCK_LAUNCHERS = setOf(
             "com.google.android.tvlauncher",
             "com.google.android.apps.tv.launcherx",

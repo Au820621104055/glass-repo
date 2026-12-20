@@ -6,6 +6,7 @@ import android.media.tv.TvInputInfo
 import android.media.tv.TvInputManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
 
 /** A TV source: HDMI, AV or the antenna/cable tuner. */
 class TvInputItem(val id: String, val label: String, val type: Int) {
@@ -52,13 +53,27 @@ object TvInputs {
     }
 }
 
-/** "Wi-Fi", "Ethernet" or "Offline", for the network pill and the Settings sheet. */
+/**
+ * The Wi-Fi network's name when connected over Wi-Fi (else "Wi-Fi"), "Ethernet" or "Offline",
+ * for the network pill and the Settings sheet.
+ */
 fun networkLabel(context: Context): String = runCatching {
     val cm = context.getSystemService(ConnectivityManager::class.java) ?: return "Network"
     val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return "Offline"
     when {
         caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
-        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> wifiName(context) ?: "Wi-Fi"
         else -> "Online"
     }
 }.getOrDefault("Network")
+
+/**
+ * The connected Wi-Fi network's name. Android only reveals it to apps with location access
+ * while location is on (tv install grants that); otherwise this returns null.
+ */
+@Suppress("DEPRECATION")
+private fun wifiName(context: Context): String? {
+    val wifi = context.applicationContext.getSystemService(WifiManager::class.java) ?: return null
+    val ssid = wifi.connectionInfo?.ssid?.removeSurrounding("\"")?.trim() ?: return null
+    return ssid.takeIf { it.isNotEmpty() && it != "<unknown ssid>" && it != "0x" }
+}

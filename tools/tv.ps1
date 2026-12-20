@@ -690,8 +690,11 @@ function Invoke-Install {
     Write-Step 'Pre-compiling Glass Home (ahead-of-time) so it never stutters on first use'
     $compile = ((Invoke-TvShell "cmd package compile -m speed -f $LauncherPkg") -join ' ').Trim()
     if ($compile) { Write-Info $compile }
-    # Lets the background picker show your photos without a permission pop-up.
+    # Lets the background picker show your photos, and the network pill show the Wi-Fi name
+    # (Android only reveals it to apps with location access), without permission pop-ups.
     Invoke-TvShell "pm grant $LauncherPkg android.permission.READ_EXTERNAL_STORAGE" | Out-Null
+    Invoke-TvShell "pm grant $LauncherPkg android.permission.ACCESS_FINE_LOCATION" | Out-Null
+    Invoke-TvShell "pm grant $LauncherPkg android.permission.ACCESS_COARSE_LOCATION" | Out-Null
 
     Write-Step 'Making Glass Home the default home screen'
     Set-HomeApp $LauncherPkg $LauncherHome
@@ -1074,6 +1077,21 @@ function Invoke-Apply([string] $PlanPath) {
     Write-Ok "$ok of $($todo.Count) disabled. Log: $UndoLog"
     Write-Info 'Use the TV for a while (YouTube, voice, casting, inputs). If anything is missing:  tv undo <package>'
     Write-Info 'Then measure:  tv measure after -Reboot   and   tv compare before after'
+}
+
+# Disables one package with the same protections as 'tv apply' (logged; 'tv undo <pkg>' reverts).
+function Invoke-DisableOne([string] $Pkg) {
+    if (-not $Pkg) { Stop-WithError 'Usage: tv disable <package>' }
+    Assert-Device
+    $imePkg = Get-DefaultImePackage
+    $current = Get-CurrentHome
+    $homePkg = $null
+    if ($current) { $homePkg = ($current -split '/')[0] }
+    if ($NeverDisable -contains $Pkg) { Stop-WithError "$Pkg is a protected core package." }
+    if ($Pkg -eq $imePkg) { Stop-WithError "$Pkg is your active keyboard." }
+    if ($Pkg -eq $homePkg) { Stop-WithError "$Pkg is the current home screen." }
+    if (-not (Test-PackageInstalled $Pkg)) { Stop-WithError "$Pkg is not installed." }
+    Disable-TvPackage $Pkg 'disabled on request (tv disable)' | Out-Null
 }
 
 function Invoke-Undo([string] $Pkg) {
@@ -1481,6 +1499,7 @@ switch ($Command.ToLowerInvariant()) {
     'inventory'    { Invoke-Inventory }
     'apply'        { Invoke-Apply $Arg1 }
     'undo'         { Invoke-Undo $Arg1 }
+    'disable'      { Invoke-DisableOne $Arg1 }
     'tune'         { Invoke-Tune $Arg1 }
     'measure'      { Invoke-Measure $Arg1 }
     'compare'      { Invoke-Compare $Arg1 $Arg2 }

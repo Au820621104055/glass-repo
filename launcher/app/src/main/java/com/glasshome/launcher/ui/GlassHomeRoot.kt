@@ -127,11 +127,12 @@ private fun HomeContent(
     val dip = remember { Animatable(0f) }
     var backgroundJob by remember { mutableStateOf<Job?>(null) }
     val now = rememberMinuteTicker()
-    val network = remember(now) { networkLabel(context) }
+    val resumeTick = rememberResumeTick()
+    // Wi-Fi name / Ethernet / Offline: refreshed every minute and whenever Home comes back.
+    val network = remember(now, resumeTick) { networkLabel(context) }
     var buttonsStep by remember { mutableStateOf<ButtonsStep>(ButtonsStep.List) }
     remember { ButtonMappings.load(context) }
     val mappings by ButtonMappings.mappings.collectAsStateWithLifecycle()
-    val resumeTick = rememberResumeTick()
     val buttonServiceOn = remember(resumeTick, overlay) { ButtonMappings.isServiceEnabled(context) }
 
     fun firstHomeKey(): String =
@@ -238,10 +239,10 @@ private fun HomeContent(
             if (network == "Offline") "Not connected" else "Connected \u00B7 $network",
             Glyph.Wifi, hero = true,
         ) { actions.openNetwork() },
-        SettingItem("picture", "Picture", "Mode \u00B7 brightness", Glyph.Picture, hero = true) { actions.openPicture() },
+        SettingItem("picture", "Picture", "Picture mode \u00B7 brightness", Glyph.Picture, hero = true) { actions.openPicture() },
 
-        SettingItem("sound", "Sound", null, Glyph.Speaker, section = "SOUND") { actions.openSound() },
-        SettingItem("soundmode", "Sound mode", null, Glyph.Equalizer, section = "SOUND") { actions.openSoundMode() },
+        // TCL keeps sound and sound mode together in its Quick Panel.
+        SettingItem("sound", "Sound & sound mode", null, Glyph.Speaker, section = "SOUND") { actions.openSound() },
 
         SettingItem("bluetooth", "Bluetooth & remotes", null, Glyph.Bluetooth, section = "CONNECTIONS") { actions.openBluetooth() },
         SettingItem(

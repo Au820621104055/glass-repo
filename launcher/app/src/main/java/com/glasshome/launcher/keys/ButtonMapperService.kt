@@ -43,7 +43,7 @@ class ButtonMapperService : AccessibilityService() {
             target == ButtonMappings.TARGET_HOME ->
                 Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(packageName)
             target == ButtonMappings.TARGET_INPUTS ->
-                Intent("com.android.tv.action.VIEW_INPUTS").setPackage("com.tcl.tv")
+                Intent("com.tcl.suspension.VIEW_INPUTS")
             target == ButtonMappings.TARGET_SETTINGS ->
                 Intent(Settings.ACTION_SETTINGS)
             target.startsWith(ButtonMappings.APP_PREFIX) -> {
