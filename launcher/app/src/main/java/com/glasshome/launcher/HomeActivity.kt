@@ -221,8 +221,12 @@ class HomeActivity : ComponentActivity(), HomeActions {
         )
     }
 
+    /**
+     * On this TV the standard Accessibility link resolves to an empty stub, so open the main
+     * Settings (Device Preferences > Accessibility is one level down).
+     */
     override fun openAccessibilitySettings() {
-        openFirst(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+        openFirst(Intent(Settings.ACTION_SETTINGS))
     }
 
     /** Remembers which remote is in use, for voice search. */

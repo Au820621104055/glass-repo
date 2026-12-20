@@ -72,7 +72,7 @@ fun ButtonsSheet(
                     subtitle = if (serviceOn) {
                         "Make the Netflix, Prime Video or any other app button on your remote open what you choose."
                     } else {
-                        "Turn on \"Glass Home remote buttons\" in Accessibility, then come back here."
+                        "In Settings > Device Preferences > Accessibility, turn on \"Glass Home remote buttons\", then come back here."
                     },
                 )
             }
