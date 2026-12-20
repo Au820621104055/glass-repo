@@ -2,4 +2,6 @@
 <resources>
     <string name="app_name">Glass Home</string>
     <string name="cannot_open">Can\'t open this app</string>
+    <string name="button_mapper_name">Glass Home remote buttons</string>
+    <string name="button_mapper_description">Lets the Netflix, Prime Video and other app buttons on your remote open the apps you choose in Glass Home. It only reads button presses.</string>
 </resources>

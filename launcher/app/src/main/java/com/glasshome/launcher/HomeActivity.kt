@@ -10,6 +10,7 @@ import android.media.tv.TvContract
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -33,6 +34,7 @@ class HomeActivity : ComponentActivity(), HomeActions {
     /** Increments when Home is pressed while already on the home screen. */
     private val homeSignal = mutableIntStateOf(0)
     private var stoppedSinceLastHome = true
+    private var lastInputDeviceId = -1
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -193,12 +195,32 @@ class HomeActivity : ComponentActivity(), HomeActions {
         start(intent)
     }
 
-    /** Google Assistant / voice search (the same one the remote's mic button opens). */
+    /**
+     * Voice search: shows the Google Assistant session exactly as the remote's mic key does
+     * (Activity.showAssist), passing the remote that was used so its microphone listens.
+     * Falls back to the assistant / search screens if the session can't be shown.
+     */
     override fun openSearch() {
-        val assist = Intent(Intent.ACTION_ASSIST).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (!tryStart(assist)) {
-            start(Intent("android.search.action.GLOBAL_SEARCH").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val args = Bundle().apply {
+            if (lastInputDeviceId > 0) putInt(Intent.EXTRA_ASSIST_INPUT_DEVICE_ID, lastInputDeviceId)
+            putBoolean(Intent.EXTRA_ASSIST_INPUT_HINT_KEYBOARD, false)
         }
+        if (showAssist(args)) return
+        openFirst(
+            Intent(Intent.ACTION_ASSIST).putExtras(args),
+            Intent("android.intent.action.VOICE_ASSIST"),
+            Intent("android.search.action.GLOBAL_SEARCH"),
+        )
+    }
+
+    override fun openAccessibilitySettings() {
+        openFirst(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+    }
+
+    /** Remembers which remote is in use, for voice search. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.deviceId > 0) lastInputDeviceId = event.deviceId
+        return super.dispatchKeyEvent(event)
     }
 
     override fun openSettings() {

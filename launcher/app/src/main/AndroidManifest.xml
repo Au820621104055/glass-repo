@@ -62,5 +62,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Remote button mapping (Settings > Remote buttons). Reads key presses only. -->
+        <service
+            android:name=".keys.ButtonMapperService"
+            android:exported="true"
+            android:label="@string/button_mapper_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/button_mapper" />
+        </service>
     </application>
 </manifest>

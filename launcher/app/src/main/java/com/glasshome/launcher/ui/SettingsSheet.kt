@@ -38,7 +38,13 @@ class SettingItem(val key: String, val label: String, val value: String?, val ac
  * left/right are ignored, so focus stays in the sheet. Back closes it.
  */
 @Composable
-fun SettingsSheet(items: List<SettingItem>, focus: FocusRegistry, initialKey: String?) {
+fun SettingsSheet(
+    items: List<SettingItem>,
+    focus: FocusRegistry,
+    initialKey: String?,
+    title: String = "Settings",
+    subtitle: String? = null,
+) {
     val palette = LocalPalette.current
     val keys = items.map { it.key }
     var index by remember { mutableIntStateOf(0) }
@@ -85,7 +91,16 @@ fun SettingsSheet(items: List<SettingItem>, focus: FocusRegistry, initialKey: St
                     .fillMaxSize()
                     .padding(start = 26.dp, end = 26.dp, top = 30.dp),
             ) {
-                GlassText("Settings", 28.sp, weight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
+                GlassText(title, 28.sp, weight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
+                if (subtitle != null) {
+                    GlassText(
+                        text = subtitle,
+                        size = 14.sp,
+                        color = palette.textSecondary,
+                        maxLines = 3,
+                        modifier = Modifier.padding(start = 6.dp, top = 8.dp),
+                    )
+                }
                 Spacer(Modifier.height(16.dp))
                 Column(
                     Modifier

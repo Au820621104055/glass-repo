@@ -530,6 +530,7 @@ Glass Home TV toolkit
     tv restore-home               Turn the stock home screen back on and make it the default
     tv restore-home uninstall     ...and uninstall Glass Home
     tv wallpaper <photo.jpg>      Use your own photo as the (pre-blurred) wallpaper
+    tv buttons [on|off]           Remote button mapping service (then: Settings > Remote buttons)
 
   Phase 2 - Background clean-up
     tv inventory                  Collect every package with its RAM and storage use, pre-sort it
@@ -736,7 +737,15 @@ function Disable-StockLaunchers {
     } else {
         Write-Info ('Will disable (reversible with  tv restore-home): ' + ($targets -join ', '))
         if (-not (Confirm-Action 'Continue?')) { Write-Info 'Cancelled.'; return }
-        foreach ($t in $targets) { Disable-TvPackage $t 'stock home screen replaced by Glass Home' | Out-Null }
+        foreach ($t in $targets) {
+            # Remove its Play Store updates first (frees storage); then switch it off.
+            $upd = ((Invoke-TvShell "cmd package uninstall-system-updates $t") -join ' ').Trim()
+            if ($upd -match 'Success') {
+                Add-UndoLog $t 'uninstalled-updates' 'free storage (Play Store re-installs updates after restore)' 'ok'
+                Write-Ok "removed updates of $t (storage freed)"
+            }
+            Disable-TvPackage $t 'stock home screen replaced by Glass Home' | Out-Null
+        }
     }
     Set-HomeApp $LauncherPkg $LauncherHome
     Invoke-TvShell 'input keyevent KEYCODE_HOME' | Out-Null
@@ -785,6 +794,28 @@ function Invoke-Wallpaper([string] $File) {
     (Invoke-Adb -AdbArgs @('push', (Resolve-Path $File).Path, "$dir/$base$ext")) | ForEach-Object { Write-Info $_ }
     Invoke-TvShell "am start -a android.intent.action.MAIN -c android.intent.category.HOME -n $LauncherHome" | Out-Null
     Write-Ok 'Done. Glass Home blurs it once and selects it. Change it any time: sidebar > Wallpaper.'
+}
+
+# Turns Glass Home's remote-button service (Settings > Remote buttons) on or off.
+function Invoke-Buttons([string] $Mode) {
+    Assert-Device
+    $component = "$LauncherPkg/com.glasshome.launcher.keys.ButtonMapperService"
+    $short = "$LauncherPkg/.keys.ButtonMapperService"
+    $current = ((Invoke-TvShell 'settings get secure enabled_accessibility_services') -join '').Trim()
+    $list = @()
+    if ($current -and $current -ne 'null') { $list = @($current -split ':' | Where-Object { $_ }) }
+    $list = @($list | Where-Object { $_ -ne $component -and $_ -ne $short })
+    if ($Mode -ne 'off') { $list += $component }
+    $value = $list -join ':'
+    if ($value) {
+        Invoke-TvShell "settings put secure enabled_accessibility_services $value" | Out-Null
+        Invoke-TvShell 'settings put secure accessibility_enabled 1' | Out-Null
+    } else {
+        Invoke-TvShell 'settings delete secure enabled_accessibility_services' | Out-Null
+        Invoke-TvShell 'settings put secure accessibility_enabled 0' | Out-Null
+    }
+    if ($Mode -eq 'off') { Write-Ok 'Remote button mapping is off.' }
+    else { Write-Ok 'Remote button mapping is on. Map buttons in Glass Home: Settings > Remote buttons.' }
 }
 
 function Invoke-Screenshot([string] $OutFile) {
@@ -1448,6 +1479,7 @@ switch ($Command.ToLowerInvariant()) {
     'bench'        { Invoke-Bench $Arg1 }
     'fix-persistent' { Invoke-FixPersistent }
     'screenshot'   { Invoke-Screenshot $Arg1 }
+    'buttons'      { Invoke-Buttons $Arg1 }
     'shell'        {
         Assert-Device
         # Several commands may be separated with ' ;; ' and run one after another.

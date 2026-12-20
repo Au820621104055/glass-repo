@@ -32,6 +32,7 @@ import com.glasshome.launcher.data.AppRepository
 import com.glasshome.launcher.data.TvInputItem
 import com.glasshome.launcher.data.TvInputs
 import com.glasshome.launcher.data.networkLabel
+import com.glasshome.launcher.keys.ButtonMappings
 import com.glasshome.launcher.wallpaper.WallpaperStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,6 +52,7 @@ interface HomeActions {
     fun openBluetooth()
     fun openAppsSettings()
     fun openDateTime()
+    fun openAccessibilitySettings()
     fun openSettings()
     fun openAppInfo(packageName: String)
 }
@@ -87,7 +89,7 @@ fun GlassHomeRoot(
     }
 }
 
-private enum class Overlay { None, Settings, AllApps, Background }
+private enum class Overlay { None, Settings, AllApps, Background, Buttons }
 
 private class MenuRequest(val app: AppEntry, val fromGrid: Boolean)
 
@@ -126,6 +128,11 @@ private fun HomeContent(
     var backgroundJob by remember { mutableStateOf<Job?>(null) }
     val now = rememberMinuteTicker()
     val network = remember(now) { networkLabel(context) }
+    var buttonsStep by remember { mutableStateOf<ButtonsStep>(ButtonsStep.List) }
+    remember { ButtonMappings.load(context) }
+    val mappings by ButtonMappings.mappings.collectAsStateWithLifecycle()
+    val resumeTick = rememberResumeTick()
+    val buttonServiceOn = remember(resumeTick, overlay) { ButtonMappings.isServiceEnabled(context) }
 
     fun firstHomeKey(): String =
         latestHomeApps.firstOrNull()?.let { homeKey(it.packageName) } ?: KEY_ALL_APPS
@@ -188,6 +195,14 @@ private fun HomeContent(
                 settingsFocus = "background"
                 overlay = Overlay.Settings
             }
+            Overlay.Buttons -> {
+                if (buttonsStep != ButtonsStep.List) {
+                    buttonsStep = ButtonsStep.List
+                } else {
+                    settingsFocus = "buttons"
+                    overlay = Overlay.Settings
+                }
+            }
             Overlay.AllApps -> {
                 overlay = Overlay.None
                 pendingFocus = KEY_ALL_APPS
@@ -223,6 +238,18 @@ private fun HomeContent(
         SettingItem("soundmode", "Sound mode", null) { actions.openSoundMode() },
         SettingItem("bluetooth", "Bluetooth & remotes", null) { actions.openBluetooth() },
         SettingItem("inputs", "Inputs", if (inputs.isEmpty()) null else "${inputs.size}") { actions.openInputs() },
+        SettingItem(
+            "buttons",
+            "Remote buttons",
+            when {
+                !buttonServiceOn -> "Off"
+                mappings.isEmpty() -> "None"
+                else -> "${mappings.size} mapped"
+            },
+        ) {
+            buttonsStep = ButtonsStep.List
+            overlay = Overlay.Buttons
+        },
         SettingItem("theme", "Theme", if (dark) "Dark" else "Light") {
             changeBackground { wallpapers.setDark(!dark) }
         },
@@ -260,6 +287,19 @@ private fun HomeContent(
                 )
                 if (overlay == Overlay.Settings) {
                     FadeIn { SettingsSheet(settingItems, focus, settingsFocus) }
+                }
+                if (overlay == Overlay.Buttons) {
+                    FadeIn {
+                        ButtonsSheet(
+                            step = buttonsStep,
+                            mappings = mappings,
+                            apps = apps,
+                            serviceOn = buttonServiceOn,
+                            focus = focus,
+                            onOpenAccessibility = actions::openAccessibilitySettings,
+                            onStep = { buttonsStep = it },
+                        )
+                    }
                 }
             }
         }
