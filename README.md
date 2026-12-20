@@ -101,7 +101,7 @@ the default home screen. Press **Home** on the remote.
 |---|---|
 | OK | Open the app |
 | Hold OK, or Menu | Options: Add to / Remove from Home, Move left or right, App info |
-| Up | Wallpaper and Settings buttons |
+| Up | Voice search, Wi-Fi, Clean up and Settings buttons |
 | Back | Close All apps or the options sheet |
 | Home | Back to the first app |
 
@@ -120,6 +120,20 @@ the default home screen. Press **Home** on the remote.
   licensed under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). It's sent to the TV and isn't
   part of this repository.
 - **All apps** (the last card in the row) lists everything installed. A white dot marks the apps pinned to Home.
+- **Clean up** (the sparkle button at the top) shows free memory and storage.
+  - **Clean now** closes apps left running in the background. Android only lets an app close
+    cached and background-service processes. The app on screen and anything playing keep running.
+    Voice search, casting, Google services, the TV tuner, keyboards and the remote service are
+    never touched.
+  - **Clear app cache too** also deletes every app's cache files on each clean. Android 11 only
+    allows that through the TV's debugging service, so the first time the TV asks
+    **"Allow USB debugging?"** for Glass Home. Tick **Always allow** and choose **OK**.
+  - Glass Home only ever sends `pm trim-caches` through that connection.
+  - To withdraw permission, go to **Settings → Device Preferences → Developer options → Revoke USB
+    debugging authorizations**. This also revokes this PC; reconnect it with `tv connect`.
+  - Expect apps that were closed or had their cache cleared to take a moment longer to open the
+    next time.
+- Picture and sound modes are in **Settings → Picture** and **Sound**. Both open TCL's quick panel.
 
 ## Step 5: Clean up background apps (Phase 2, AI-assisted)
 

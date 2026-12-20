@@ -89,7 +89,7 @@ fun GlassHomeRoot(
     }
 }
 
-private enum class Overlay { None, Settings, AllApps, Background, Buttons }
+private enum class Overlay { None, Settings, AllApps, Background, Buttons, Clean }
 
 private class MenuRequest(val app: AppEntry, val fromGrid: Boolean)
 
@@ -208,6 +208,10 @@ private fun HomeContent(
                 overlay = Overlay.None
                 pendingFocus = KEY_ALL_APPS
             }
+            Overlay.Clean -> {
+                overlay = Overlay.None
+                pendingFocus = KEY_PILL_CLEAN
+            }
             else -> {
                 overlay = Overlay.None
                 pendingFocus = KEY_PILL_SETTINGS
@@ -225,7 +229,7 @@ private fun HomeContent(
         },
         onSearch = actions::openSearch,
         onNetwork = actions::openNetwork,
-        onPicture = actions::openPicture,
+        onClean = { overlay = Overlay.Clean },
         onSettings = {
             settingsFocus = null
             overlay = Overlay.Settings
@@ -300,6 +304,9 @@ private fun HomeContent(
                 )
                 if (overlay == Overlay.Settings) {
                     FadeIn { SettingsSheet(settingItems, focus, settingsFocus) }
+                }
+                if (overlay == Overlay.Clean) {
+                    FadeIn { CleanSheet(focus) }
                 }
                 if (overlay == Overlay.Buttons) {
                     FadeIn {

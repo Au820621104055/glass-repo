@@ -695,6 +695,8 @@ function Invoke-Install {
     Invoke-TvShell "pm grant $LauncherPkg android.permission.READ_EXTERNAL_STORAGE" | Out-Null
     Invoke-TvShell "pm grant $LauncherPkg android.permission.ACCESS_FINE_LOCATION" | Out-Null
     Invoke-TvShell "pm grant $LauncherPkg android.permission.ACCESS_COARSE_LOCATION" | Out-Null
+    # Usage access: lets Clean up show how much app cache there is.
+    Invoke-TvShell "appops set $LauncherPkg GET_USAGE_STATS allow" | Out-Null
 
     Write-Step 'Making Glass Home the default home screen'
     Set-HomeApp $LauncherPkg $LauncherHome

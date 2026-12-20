@@ -34,7 +34,7 @@ class HomeHandlers(
     val onAllApps: () -> Unit,
     val onSearch: () -> Unit,
     val onNetwork: () -> Unit,
-    val onPicture: () -> Unit,
+    val onClean: () -> Unit,
     val onSettings: () -> Unit,
 )
 
@@ -67,7 +67,7 @@ fun HomeScreen(
             ) {
                 CircleButton(Glyph.Mic, focus[KEY_SEARCH], handlers.onSearch)
                 PillButton(Glyph.Wifi, network, focus[KEY_PILL_NETWORK], handlers.onNetwork)
-                PillButton(Glyph.Picture, "Picture", focus[KEY_PILL_PICTURE], handlers.onPicture)
+                PillButton(Glyph.Sparkle, "Clean up", focus[KEY_PILL_CLEAN], handlers.onClean)
                 CircleButton(Glyph.Gear, focus[KEY_PILL_SETTINGS], handlers.onSettings)
             }
         }

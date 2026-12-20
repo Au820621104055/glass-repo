@@ -131,7 +131,7 @@ class FocusRegistry {
 const val KEY_ALL_APPS = "home:__all_apps"
 const val KEY_SEARCH = "pill:search"
 const val KEY_PILL_NETWORK = "pill:network"
-const val KEY_PILL_PICTURE = "pill:picture"
+const val KEY_PILL_CLEAN = "pill:clean"
 const val KEY_PILL_SETTINGS = "pill:settings"
 fun inputKey(id: String) = "input:$id"
 fun homeKey(packageName: String) = "home:$packageName"

@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 
 /** Tiny hand-drawn icons, which avoids pulling in an icon library. */
-enum class Glyph { Grid, Gear, Palette, Mic, Input, Home, Search, Play, Previous, Next, Wifi, Picture, Tv, Speaker, Equalizer, Bluetooth, Remote, Clock }
+enum class Glyph { Grid, Gear, Palette, Mic, Input, Home, Search, Play, Previous, Next, Wifi, Picture, Tv, Speaker, Equalizer, Bluetooth, Remote, Clock, Sparkle, Trash }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier) {
@@ -39,8 +39,48 @@ fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier) {
             Glyph.Bluetooth -> drawBluetooth(color)
             Glyph.Remote -> drawRemote(color)
             Glyph.Clock -> drawClock(color)
+            Glyph.Sparkle -> drawSparkle(color)
+            Glyph.Trash -> drawTrash(color)
         }
     }
+}
+
+/** Clean up: a big four-point sparkle with a small one beside it. */
+private fun DrawScope.drawSparkle(color: Color) {
+    val r = size.minDimension / 2f
+    val c = center
+    fun star(cx: Float, cy: Float, s: Float) {
+        val k = s * 0.16f // how far the curved sides stay from the centre
+        val path = Path().apply {
+            moveTo(cx, cy - s)
+            cubicTo(cx + k, cy - k, cx + k, cy - k, cx + s, cy)
+            cubicTo(cx + k, cy + k, cx + k, cy + k, cx, cy + s)
+            cubicTo(cx - k, cy + k, cx - k, cy + k, cx - s, cy)
+            cubicTo(cx - k, cy - k, cx - k, cy - k, cx, cy - s)
+            close()
+        }
+        drawPath(path, color)
+    }
+    star(c.x - r * 0.14f, c.y + r * 0.12f, r * 0.80f)
+    star(c.x + r * 0.60f, c.y - r * 0.58f, r * 0.34f)
+}
+
+/** App cache: a bin. */
+private fun DrawScope.drawTrash(color: Color) {
+    val r = size.minDimension / 2f
+    val c = center
+    val stroke = r * 0.14f
+    drawLine(color, Offset(c.x - r * 0.78f, c.y - r * 0.56f), Offset(c.x + r * 0.78f, c.y - r * 0.56f), strokeWidth = stroke, cap = StrokeCap.Round)
+    drawLine(color, Offset(c.x - r * 0.24f, c.y - r * 0.82f), Offset(c.x + r * 0.24f, c.y - r * 0.82f), strokeWidth = stroke, cap = StrokeCap.Round)
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(c.x - r * 0.56f, c.y - r * 0.36f),
+        size = Size(r * 1.12f, r * 1.22f),
+        cornerRadius = CornerRadius(r * 0.18f),
+        style = Stroke(width = stroke),
+    )
+    drawLine(color, Offset(c.x - r * 0.19f, c.y - r * 0.10f), Offset(c.x - r * 0.19f, c.y + r * 0.60f), strokeWidth = stroke * 0.85f, cap = StrokeCap.Round)
+    drawLine(color, Offset(c.x + r * 0.19f, c.y - r * 0.10f), Offset(c.x + r * 0.19f, c.y + r * 0.60f), strokeWidth = stroke * 0.85f, cap = StrokeCap.Round)
 }
 
 private fun DrawScope.drawSpeaker(color: Color) {
