@@ -67,7 +67,7 @@ fun CleanSheet(focus: FocusRegistry) {
     val stats by Cleaner.stats.collectAsStateWithLifecycle()
     val phase by Cleaner.phase.collectAsStateWithLifecycle()
     val cacheOn by Cleaner.cacheClearing.collectAsStateWithLifecycle()
-    val approvedOnce by Cleaner.approvedOnce.collectAsStateWithLifecycle()
+    val approved by Cleaner.approved.collectAsStateWithLifecycle()
     val busy = phase is CleanPhase.Cleaning || phase is CleanPhase.Approving
 
     val order = listOf(KEY_CLEAN_NOW, KEY_CLEAN_CACHE)
@@ -116,7 +116,7 @@ fun CleanSheet(focus: FocusRegistry) {
             ) {
                 GlassText("Clean up", 28.sp, weight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
                 GlassText(
-                    text = "Close apps left running in the background to free memory, and clear app cache.",
+                    text = "Close idle apps left in memory, and clear the cache files apps leave behind.",
                     size = 14.sp,
                     color = palette.textSecondary,
                     maxLines = 3,
@@ -169,26 +169,17 @@ fun CleanSheet(focus: FocusRegistry) {
                 Spacer(Modifier.height(6.dp))
                 SettingsRow(
                     label = "Clear app cache too",
-                    value = when {
-                        phase is CleanPhase.Approving -> "Waiting\u2026"
-                        cacheOn -> "On"
-                        approvedOnce -> "Off"
-                        else -> "Set up"
-                    },
+                    value = if (cacheOn) "On" else "Off",
                     focusRequester = focus[KEY_CLEAN_CACHE],
                     onFocused = { index = 1 },
-                    onClick = {
-                        if (!busy) {
-                            if (cacheOn) Cleaner.disableCacheClearing(context) else Cleaner.enableCacheClearing(context)
-                        }
-                    },
+                    onClick = { Cleaner.setCacheClearing(context, !cacheOn) },
                     glyph = Glyph.Trash,
                 )
                 GlassText(
-                    text = if (cacheOn || approvedOnce) {
-                        "Voice search, casting, Google services and the TV tuner always keep running."
+                    text = if (approved) {
+                        "The app on screen, music, voice search, casting and Google services always keep running."
                     } else {
-                        "The first time, the TV asks \u201CAllow USB debugging?\u201D for Glass Home: Android only lets apps clear other apps' cache that way."
+                        "The first time, the TV asks \u201CAllow USB debugging?\u201D for Glass Home. On this TV, only that lets an app close other apps and clear their cache."
                     },
                     size = 12.sp,
                     color = palette.textTertiary,
@@ -298,7 +289,7 @@ private fun StatusLine(phase: CleanPhase) {
     val palette = LocalPalette.current
     val text = when (phase) {
         CleanPhase.Idle -> ""
-        CleanPhase.Cleaning -> "Closing background apps\u2026"
+        CleanPhase.Cleaning -> "Closing idle apps\u2026"
         CleanPhase.Approving -> "On the TV's prompt, tick \u201CAlways allow\u201D, then choose OK."
         is CleanPhase.Done -> describe(phase.result)
         is CleanPhase.Failed -> phase.message
@@ -324,10 +315,10 @@ private fun StatusLine(phase: CleanPhase) {
 private fun describe(result: CleanResult): String {
     val parts = buildList {
         result.freedMemory?.let { freed ->
-            add(if (freed < 5L * 1024 * 1024) "No apps were left running in the background" else "Freed ${formatSize(freed)} of memory")
+            add(if (freed < 5L * 1024 * 1024) "no idle apps were in memory" else "freed ${formatSize(freed)} of memory")
         }
         result.clearedCache?.let { add("cleared ${formatSize(it)} of app cache") }
     }
     val main = if (parts.isEmpty()) "Done" else parts.joinToString(" \u00B7 ").replaceFirstChar { it.uppercase() }
-    return "\u2713 $main" + (result.cacheProblem?.let { "\n$it" } ?: "")
+    return "\u2713 $main"
 }

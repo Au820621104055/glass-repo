@@ -21,9 +21,9 @@ import java.security.interfaces.RSAPublicKey
 
 /**
  * Talks to this TV's own debugging service (adbd on the network port), the same way the
- * laptop toolkit does. Android 11 only lets a debugging session clear other apps' cache, so
- * this is how "Clear app cache" works. The TV asks once ("Allow USB debugging?") before it
- * trusts Glass Home's key; nothing works until the user says OK on screen.
+ * laptop toolkit does. On this TV only a debugging session may close other apps or clear
+ * their cache, so this is how Clean up works. The TV asks once ("Allow USB debugging?")
+ * before it trusts Glass Home's key; nothing works until the user says OK on screen.
  *
  * Only [AdbCommands] are ever run through it.
  */
@@ -175,8 +175,11 @@ internal class LocalAdb private constructor(
     }
 }
 
-/** The fixed commands Glass Home runs through [LocalAdb]. */
+/** The fixed commands Glass Home runs through [LocalAdb]. Nothing else is ever sent. */
 internal object AdbCommands {
+    /** Closes idle (cached) apps only: nothing on screen, playing, or running a service. */
+    const val CLOSE_IDLE_APPS = "am kill-all"
+
     /** Asks Android to delete every app's cache files (apps rebuild what they need). */
     const val TRIM_CACHES = "pm trim-caches 999G"
 }

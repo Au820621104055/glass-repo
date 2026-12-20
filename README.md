@@ -120,15 +120,15 @@ the default home screen. Press **Home** on the remote.
   licensed under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). It's sent to the TV and isn't
   part of this repository.
 - **All apps** (the last card in the row) lists everything installed. A white dot marks the apps pinned to Home.
-- **Clean up** (the sparkle button at the top) shows free memory and storage.
-  - **Clean now** closes apps left running in the background. Android only lets an app close
-    cached and background-service processes. The app on screen and anything playing keep running.
-    Voice search, casting, Google services, the TV tuner, keyboards and the remote service are
-    never touched.
-  - **Clear app cache too** also deletes every app's cache files on each clean. Android 11 only
-    allows that through the TV's debugging service, so the first time the TV asks
-    **"Allow USB debugging?"** for Glass Home. Tick **Always allow** and choose **OK**.
-  - Glass Home only ever sends `pm trim-caches` through that connection.
+- **Clean up** (the sparkle button at the top) shows free memory, free storage and the app cache size.
+  - **Clean now** closes idle apps: the "cached" ones Android keeps in memory. The app on screen,
+    music that's playing, voice search, casting and Google services keep running.
+  - **Clear app cache too** (on by default) also deletes every app's cache files.
+  - This TCL TV ignores close-app and cache requests from ordinary apps. Glass Home therefore uses
+    the TV's own debugging service, and the first time the TV asks **"Allow USB debugging?"** for
+    Glass Home. Tick **Always allow** and choose **OK**.
+  - Glass Home only ever sends two commands through that connection: `am kill-all` and
+    `pm trim-caches`.
   - To withdraw permission, go to **Settings → Device Preferences → Developer options → Revoke USB
     debugging authorizations**. This also revokes this PC; reconnect it with `tv connect`.
   - Expect apps that were closed or had their cache cleared to take a moment longer to open the
