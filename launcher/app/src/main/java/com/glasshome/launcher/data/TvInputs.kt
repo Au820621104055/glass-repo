@@ -1,6 +1,7 @@
 package com.glasshome.launcher.data
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.media.tv.TvInputInfo
 import android.media.tv.TvInputManager
 import android.net.ConnectivityManager
@@ -18,7 +19,13 @@ object TvInputs {
         val manager = context.getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager ?: return emptyList()
         return runCatching {
             manager.tvInputList
-                .filter { (it.isPassthroughInput || it.type == TvInputInfo.TYPE_TUNER) && !it.isHidden(context) }
+                .filter { info ->
+                    // Apps such as VLC register "preview" inputs that look like tuners: keep only
+                    // the TV's own hardware sources and its built-in tuner.
+                    val builtIn = (info.serviceInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                    !info.isHidden(context) &&
+                        (info.isPassthroughInput || (info.type == TvInputInfo.TYPE_TUNER && builtIn))
+                }
                 .map { TvInputItem(it.id, labelFor(it, context), it.type) }
                 .sortedWith(compareBy<TvInputItem>({ orderOf(it.type) }, { it.label }))
         }.getOrDefault(emptyList())
