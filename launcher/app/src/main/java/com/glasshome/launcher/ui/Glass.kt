@@ -59,12 +59,13 @@ object Glass {
     val Ink = Color(0xFF0E1116) // text on a focused (white) button
     val Accent = Color(0xFFE9B872) // warm gold, used sparingly
 
-    // Warm, dark smoked glass (like visionOS windows over a living room).
-    val WindowTint = Color(0x9E17120E)
-    val SidebarTint = Color(0x0DFFFFFF)
-    val BarTint = Color(0xA617120E)
-    val MenuTint = Color(0xCC1A1612)
-    val Divider = Color(0x17FFFFFF)
+    // Near-black smoked glass (like the visionOS reference): the background still glows
+    // through faintly.
+    val WindowTint = Color(0xB80A0A0C)
+    val SidebarTint = Color(0x08FFFFFF)
+    val MenuTint = Color(0xE00C0C0E)
+    val Divider = Color(0x14FFFFFF)
+    val CardBase = Color(0xFF0E0E10)
 
     val Sans = FontFamily.SansSerif
 }

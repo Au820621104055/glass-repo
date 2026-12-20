@@ -689,6 +689,8 @@ function Invoke-Install {
     Write-Step 'Pre-compiling Glass Home (ahead-of-time) so it never stutters on first use'
     $compile = ((Invoke-TvShell "cmd package compile -m speed -f $LauncherPkg") -join ' ').Trim()
     if ($compile) { Write-Info $compile }
+    # Lets the background picker show your photos without a permission pop-up.
+    Invoke-TvShell "pm grant $LauncherPkg android.permission.READ_EXTERNAL_STORAGE" | Out-Null
 
     Write-Step 'Making Glass Home the default home screen'
     Set-HomeApp $LauncherPkg $LauncherHome
@@ -763,15 +765,19 @@ function Invoke-Wallpaper([string] $File) {
     $ext = [IO.Path]::GetExtension($File).ToLowerInvariant()
     if (@('.jpg', '.jpeg', '.png', '.webp') -notcontains $ext) { Stop-WithError 'Use a .jpg, .png or .webp photo.' }
     if ($ext -eq '.jpeg') { $ext = '.jpg' }
-    # Launch Glass Home once so its folder exists, then drop the photo into it.
+    # Keep the photo's own (simplified) name, so several photos can live side by side.
+    $base = ([IO.Path]::GetFileNameWithoutExtension($File)).ToLowerInvariant() -replace '[^a-z0-9]+', '-'
+    $base = $base.Trim('-')
+    if (-not $base) { $base = 'photo' }
+    # Open Glass Home once so its folder exists, then drop the photo into it.
     Invoke-TvShell "am start -n $LauncherHome" | Out-Null
     Start-Sleep -Seconds 2
     $dir = "/sdcard/Android/data/$LauncherPkg/files"
-    Invoke-TvShell "mkdir -p $dir; rm -f $dir/wallpaper.*" | Out-Null
+    Invoke-TvShell "mkdir -p $dir" | Out-Null
     Write-Step 'Sending the photo to the TV'
-    (Invoke-Adb -AdbArgs @('push', (Resolve-Path $File).Path, "$dir/wallpaper$ext")) | ForEach-Object { Write-Info $_ }
+    (Invoke-Adb -AdbArgs @('push', (Resolve-Path $File).Path, "$dir/$base$ext")) | ForEach-Object { Write-Info $_ }
     Invoke-TvShell "am start -a android.intent.action.MAIN -c android.intent.category.HOME -n $LauncherHome" | Out-Null
-    Write-Ok 'Done. Glass Home blurs it once and uses it from now on (the Wallpaper button still cycles presets).'
+    Write-Ok 'Done. Glass Home blurs it once and selects it. Change it any time: sidebar > Wallpaper.'
 }
 
 function Invoke-Screenshot([string] $OutFile) {

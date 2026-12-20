@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -89,16 +88,12 @@ private fun HomeContent(
         pins.mapNotNull { byPackage[it] }.ifEmpty { apps.take(8) }
     }
     val latestHomeApps by rememberUpdatedState(homeApps)
-    // Recently opened apps that are still installed, most recent first.
-    val recentApps = remember(recents, byPackage) {
-        recents.mapNotNull { r -> byPackage[r.packageName]?.let { it to r.time } }
-    }
 
     var page by remember { mutableStateOf(Page.Home) }
     var menu by remember { mutableStateOf<MenuRequest?>(null) }
+    var picker by remember { mutableStateOf(false) }
     var pendingFocus by remember { mutableStateOf<String?>(null) }
     var spotlightPackage by remember { mutableStateOf<String?>(null) }
-    var recentIndex by remember { mutableIntStateOf(0) }
     val focus = remember { FocusRegistry() }
     val rowState = rememberLazyListState()
     val gridState = rememberLazyGridState()
@@ -116,16 +111,6 @@ private fun HomeContent(
         val opened = recents.firstOrNull { it.packageName == s.packageName }
         if (opened != null) "Last opened ${timeAgo(opened.time, now)}" else "Pinned to your Home"
     } ?: ""
-
-    // Continue bar: the recent app selected with previous / next (or the first favourite).
-    LaunchedEffect(recents) { recentIndex = 0 }
-    val continuePair = recentApps.getOrNull(recentIndex)
-    val continueApp = continuePair?.first ?: homeApps.firstOrNull()
-    val continueSubtitle = when {
-        continuePair != null -> "Continue  \u00B7  opened ${timeAgo(continuePair.second, now)}"
-        continueApp != null -> "Start here  \u00B7  your first favourite"
-        else -> ""
-    }
 
     // Put focus on the first favourite once the app list is known.
     LaunchedEffect(loaded) {
@@ -152,6 +137,7 @@ private fun HomeContent(
     LaunchedEffect(homeSignal) {
         if (homeSignal == 0) return@LaunchedEffect
         menu = null
+        picker = false
         spotlightPackage = null
         if (page != Page.Home) {
             page = Page.Home
@@ -171,9 +157,23 @@ private fun HomeContent(
         val request = menu
         closeMenu(request?.let { if (it.fromGrid) gridKey(it.app.packageName) else homeKey(it.app.packageName) })
     }
-    BackHandler(enabled = menu == null && page == Page.AllApps) {
+    BackHandler(enabled = menu == null && picker) {
+        picker = false
+        pendingFocus = KEY_NAV_WALLPAPER
+    }
+    BackHandler(enabled = menu == null && !picker && page == Page.AllApps) {
         page = Page.Home
         pendingFocus = spotlight?.let { homeKey(it.packageName) } ?: firstHomeKey()
+    }
+
+    // Changes the background behind a brief dip to dark, so the swap never looks abrupt.
+    fun changeBackground(change: suspend () -> Unit) {
+        if (wallpaperJob?.isActive == true) return
+        wallpaperJob = scope.launch {
+            dip.animateTo(0.55f, tween(140))
+            change()
+            dip.animateTo(0f, tween(320))
+        }
     }
 
     val handlers = HomeHandlers(
@@ -188,43 +188,37 @@ private fun HomeContent(
         },
         onInputs = actions::openInputs,
         onSearch = actions::openSearch,
-        onWallpaper = {
-            if (wallpaperJob?.isActive != true) {
-                wallpaperJob = scope.launch {
-                    dip.animateTo(0.6f, tween(140))
-                    wallpapers.next()
-                    dip.animateTo(0f, tween(320))
-                }
-            }
-        },
+        onWallpaper = { picker = true },
         onSettings = actions::openSettings,
-        onPreviousRecent = {
-            if (recentApps.isNotEmpty()) recentIndex = (recentIndex - 1).mod(recentApps.size)
-        },
-        onOpenRecent = { continueApp?.let { actions.launchApp(it) } },
-        onNextRecent = {
-            if (recentApps.isNotEmpty()) recentIndex = (recentIndex + 1).mod(recentApps.size)
-        },
     )
 
     Box(Modifier.fillMaxSize()) {
         WallpaperBackdrop(LocalWallpaper.current, frosted = false)
 
-        HomeScreen(
-            page = page,
-            homeApps = homeApps,
-            apps = apps,
-            pins = pins,
-            spotlight = spotlight,
-            spotlightMeta = spotlightMeta,
-            continueApp = continueApp,
-            continueSubtitle = continueSubtitle,
-            now = now,
-            rowState = rowState,
-            gridState = gridState,
-            focus = focus,
-            handlers = handlers,
-        )
+        if (picker) {
+            FadeIn {
+                WallpaperPicker(
+                    store = wallpapers,
+                    focus = focus,
+                    onPick = { id -> changeBackground { wallpapers.select(id) } },
+                    onBlur = { level -> changeBackground { wallpapers.setBlur(level) } },
+                )
+            }
+        } else {
+            HomeScreen(
+                page = page,
+                homeApps = homeApps,
+                apps = apps,
+                pins = pins,
+                spotlight = spotlight,
+                spotlightMeta = spotlightMeta,
+                now = now,
+                rowState = rowState,
+                gridState = gridState,
+                focus = focus,
+                handlers = handlers,
+            )
+        }
 
         menu?.let { request ->
             val pkg = request.app.packageName

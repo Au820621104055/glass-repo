@@ -46,7 +46,7 @@ fun SpotlightCard(app: AppEntry?, meta: String, modifier: Modifier = Modifier) {
     Box(
         modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFF1A1512)),
+            .background(Glass.CardBase),
     ) {
         Crossfade(targetState = app, animationSpec = tween(260), label = "spotlight") { current ->
             if (current != null) SpotlightContent(current, meta) else Box(Modifier.fillMaxSize())
@@ -81,11 +81,11 @@ private fun SpotlightContent(app: AppEntry, meta: String) {
             .fillMaxSize()
             .drawWithCache {
                 val shade = Brush.horizontalGradient(
-                    0f to Color(0xF0120E0B),
-                    0.55f to Color(0xB0120E0B),
-                    1f to Color(0x47120E0B),
+                    0f to Color(0xF20A0A0C),
+                    0.55f to Color(0xB80A0A0C),
+                    1f to Color(0x520A0A0C),
                 )
-                val bottom = Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0x8C000000))
+                val bottom = Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0x99000000))
                 onDrawBehind {
                     glow?.let { cover.draw(this, it) }
                     drawRect(shade)

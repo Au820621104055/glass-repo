@@ -94,7 +94,7 @@ class AppRepository private constructor(context: Context) {
             for (info in pm.queryIntentActivities(intent, 0)) {
                 val activity = info.activityInfo ?: continue
                 val pkg = activity.packageName
-                if (pkg == appContext.packageName || !seen.add(pkg)) continue
+                if (pkg == appContext.packageName || pkg in HIDDEN || !seen.add(pkg)) continue
                 result += AppEntry(
                     packageName = pkg,
                     label = info.loadLabel(pm).toString().trim().ifEmpty { pkg },
@@ -125,6 +125,15 @@ class AppRepository private constructor(context: Context) {
         private const val KEY_RECENTS = "recents"
         private const val DEFAULT_PIN_COUNT = 8
         private const val MAX_RECENTS = 8
+
+        // Setup and factory tools that should never be one click away. TCL's InitSetup can switch
+        // the TV into "Shop" (store demo) mode.
+        private val HIDDEN = setOf(
+            "com.tcl.initsetup",
+            "com.tcl.factory.view",
+            "com.tcl.esticker",
+            "com.google.android.tungsten.setupwraith",
+        )
 
         // First-run order of the home row (only apps that are installed count).
         private val PREFERRED = listOf(

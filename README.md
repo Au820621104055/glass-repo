@@ -105,9 +105,20 @@ the default home screen. Press **Home** on the remote.
 | Back | Close All apps or the options sheet |
 | Home | Back to the first app |
 
-- **Wallpaper** cycles four built-in pre-blurred wallpapers (Aurora, Dusk, Ocean, Graphite).
-- To use your own photo, run `tv wallpaper C:\path\photo.jpg` (a landscape photo works best). Glass Home
-  blurs it once, caches the result, and selects it.
+- **Sidebar → Wallpaper** opens the background picker. The glass window steps aside so you see the
+  background full-screen. You can choose:
+  - **Blur:** Soft, Medium or Strong.
+  - **Built-in:** Midnight (the default, near-black), Lounge, Aurora, Dusk, Ocean or Graphite.
+  - **Your photos:** any picture in the TV's Pictures, Download or DCIM folders. Send them from your
+    phone with the **Send Files to TV** app.
+
+  Each choice applies immediately. Press **Back** when you're done.
+- From this PC, `tv wallpaper C:\path\photo.jpg` sends a photo and selects it. A landscape photo works
+  best. Glass Home blurs and darkens it once, then caches the result.
+- The starting background photo, "living room", is by
+  [Shixart1985](https://commons.wikimedia.org/wiki/File:Modern_living_room_with_stylish_furniture_and_a_view_of_the_outdoors_in_a_cozy_apartment_setting.jpg),
+  licensed under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). It's sent to the TV and isn't
+  part of this repository.
 - **All apps** (the last card in the row) lists everything installed. A white dot marks the apps pinned to Home.
 
 ## Step 5: Clean up background apps (Phase 2, AI-assisted)

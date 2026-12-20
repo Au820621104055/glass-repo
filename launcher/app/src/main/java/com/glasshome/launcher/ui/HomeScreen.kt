@@ -49,14 +49,11 @@ class HomeHandlers(
     val onSearch: () -> Unit,
     val onWallpaper: () -> Unit,
     val onSettings: () -> Unit,
-    val onPreviousRecent: () -> Unit,
-    val onOpenRecent: () -> Unit,
-    val onNextRecent: () -> Unit,
 )
 
 /**
- * One large smoked-glass window (sidebar + page) floating over the wallpaper, with the
- * Continue bar below it, as in the visionOS-style reference design.
+ * One large near-black smoked-glass window (sidebar + page) floating over the blurred
+ * background, as in the visionOS-style reference design.
  */
 @Composable
 fun HomeScreen(
@@ -66,8 +63,6 @@ fun HomeScreen(
     pins: List<String>,
     spotlight: AppEntry?,
     spotlightMeta: String,
-    continueApp: AppEntry?,
-    continueSubtitle: String,
     now: Long,
     rowState: LazyListState,
     gridState: LazyGridState,
@@ -77,9 +72,8 @@ fun HomeScreen(
     Box(Modifier.fillMaxSize()) {
         GlassPanel(
             modifier = Modifier
-                .padding(start = 22.dp, end = 22.dp, top = 16.dp)
-                .fillMaxWidth()
-                .height(446.dp),
+                .padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 18.dp)
+                .fillMaxSize(),
             corner = 30.dp,
             tint = Glass.WindowTint,
         ) {
@@ -120,18 +114,6 @@ fun HomeScreen(
                 }
             }
         }
-
-        ContinueBar(
-            app = continueApp,
-            subtitle = continueSubtitle,
-            focus = focus,
-            handlers = handlers,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 14.dp)
-                .width(600.dp)
-                .height(54.dp),
-        )
     }
 }
 
@@ -160,16 +142,16 @@ private fun HomePage(
             Spacer(Modifier.weight(1f))
             GlassText(greetingFor(now), 13.sp, color = Glass.TextTertiary)
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
         SpotlightCard(
             app = spotlight,
             meta = spotlightMeta,
             modifier = Modifier
                 .padding(horizontal = 22.dp)
                 .fillMaxWidth()
-                .height(190.dp),
+                .height(236.dp),
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(20.dp))
         SectionTitle("Favourites", Modifier.padding(start = 22.dp))
         LazyRow(
             state = rowState,
