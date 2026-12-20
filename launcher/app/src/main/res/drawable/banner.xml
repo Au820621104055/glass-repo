@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 16:9 TV banner shown by the stock launcher's app list. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path
+        android:fillColor="#FF0B1033"
+        android:pathData="M0,0h320v180h-320z" />
+    <path
+        android:fillColor="#664A6CFF"
+        android:pathData="M-50,95a110,110 0,1 1,220 0a110,110 0,1 1,-220 0z" />
+    <path
+        android:fillColor="#5520C5B0"
+        android:pathData="M180,30a90,90 0,1 1,180 0a90,90 0,1 1,-180 0z" />
+    <path
+        android:fillColor="#40E0457B"
+        android:pathData="M210,170a70,70 0,1 1,140 0a70,70 0,1 1,-140 0z" />
+    <path
+        android:fillColor="#2EFFFFFF"
+        android:pathData="M86,46h148a16,16 0,0 1,16 16v56a16,16 0,0 1,-16 16h-148a16,16 0,0 1,-16 -16v-56a16,16 0,0 1,16 -16z"
+        android:strokeWidth="1.5"
+        android:strokeColor="#B3FFFFFF" />
+    <path
+        android:fillColor="#E6FFFFFF"
+        android:pathData="M136,74h16a4,4 0,0 1,4 4v8a4,4 0,0 1,-4 4h-16a4,4 0,0 1,-4 -4v-8a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#99FFFFFF"
+        android:pathData="M168,74h16a4,4 0,0 1,4 4v8a4,4 0,0 1,-4 4h-16a4,4 0,0 1,-4 -4v-8a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#99FFFFFF"
+        android:pathData="M136,98h16a4,4 0,0 1,4 4v8a4,4 0,0 1,-4 4h-16a4,4 0,0 1,-4 -4v-8a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#E6FFFFFF"
+        android:pathData="M168,98h16a4,4 0,0 1,4 4v8a4,4 0,0 1,-4 4h-16a4,4 0,0 1,-4 -4v-8a4,4 0,0 1,4 -4z" />
+</vector>

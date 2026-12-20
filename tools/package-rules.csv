@@ -1,0 +1,155 @@
+Pattern,Verdict,Reason
+android,KEEP,Android framework
+com.android.systemui,KEEP,System UI
+com.android.settings,KEEP,Settings
+com.android.tv.settings,KEEP,TV Settings
+com.android.shell,KEEP,ADB shell - these tools need it
+com.android.packageinstaller,KEEP,Installs apps
+com.google.android.packageinstaller,KEEP,Installs apps
+com.android.permissioncontroller,KEEP,App permissions
+com.google.android.permissioncontroller,KEEP,App permissions
+com.android.inputdevices,KEEP,Remote and keyboard layouts
+com.android.externalstorage,KEEP,USB drives and storage
+com.android.keychain,KEEP,Certificates - apps need it for HTTPS
+com.android.certinstaller,KEEP,Certificate installer
+com.android.server.telecom,KEEP,System service
+com.android.location.fused,KEEP,Location provider used by apps
+com.android.webview,KEEP,WebView - many apps show web pages with it
+com.google.android.webview,KEEP,WebView - many apps show web pages with it
+com.google.android.trichromelibrary,KEEP,WebView library
+com.android.ext.services,KEEP,System extension services
+com.google.android.ext.services,KEEP,System extension services
+com.android.ext.shared,KEEP,Shared system library
+com.google.android.ext.shared,KEEP,Shared system library
+com.android.statementservice,KEEP,App link verification
+com.android.sharedstoragebackup,KEEP,Backup agent
+com.android.backupconfirm,KEEP,Backup confirmation
+com.android.localtransport,KEEP,Backup transport
+com.android.vpndialogs,KEEP,VPN dialogs
+com.android.proxyhandler,KEEP,Network proxy
+com.android.mtp,KEEP,USB file transfer
+com.google.android.leanback.ime,KEEP,On-screen TV keyboard
+com.google.android.gms,KEEP,Google Play services - almost every Google app needs it
+com.google.android.gsf,KEEP,Google services framework
+com.android.vending,KEEP,Play Store - needed for installs and app updates
+com.google.android.tungsten.setupwraith,KEEP,TV setup wizard; also the emergency home screen
+com.google.android.tv.remote.service,KEEP,Remote control service (phone remote app and some voice remotes)
+com.google.android.tv.frameworkpackagestubs,KEEP,Framework stubs
+com.google.android.modulemetadata,KEEP,System module metadata
+com.android.modulemetadata,KEEP,System module metadata
+com.google.android.tv,KEEP,Live TV channels app
+com.android.tv,KEEP,Live TV app
+com.glasshome.launcher,KEEP,Glass Home (this project)
+com.google.android.tvlauncher,RISKY,Stock home screen. Only switch it off after Glass Home works: use 'tv install -DisableStock' (undo: 'tv restore-home')
+com.google.android.apps.tv.launcherx,RISKY,Google TV home screen. Only switch it off after Glass Home works: use 'tv install -DisableStock'
+com.google.android.leanbacklauncher,RISKY,Older stock home screen. Only switch it off after Glass Home works: use 'tv install -DisableStock'
+com.google.android.katniss,RISKY,Google app for TV: voice search and Assistant (mic button). Large RAM user - disable only if you never use voice
+com.google.android.speech.pumpkin,RISKY,Offline voice commands - part of voice search
+com.google.android.apps.mediashell,RISKY,Chromecast built-in - disable only if you never cast from a phone
+com.google.android.tvrecommendations,RISKY,Android TV Core Services (channels and recommendations) - some apps expect it
+com.google.android.tts,RISKY,Text-to-speech - TalkBack and some apps use it
+com.google.android.configupdater,RISKY,Security and configuration updates
+com.google.android.partnersetup,RISKY,Partner setup used by Google services
+com.android.musicfx,RISKY,Audio effects - some TV sound settings depend on it
+com.android.documentsui,RISKY,File picker that apps open
+com.android.managedprovisioning,RISKY,Device provisioning
+com.android.companiondevicemanager,RISKY,Pairing companion devices
+com.android.providers.calendar,RISKY,Calendar storage - a few apps expect it
+com.android.cellbroadcastreceiver,RISKY,Emergency alerts
+com.google.android.cellbroadcastreceiver,RISKY,Emergency alerts
+com.google.android.backdrop,SAFE,Ambient-mode photo screensaver - the TV falls back to the basic screensaver
+com.google.android.leanbacklauncher.recommendations,SAFE,Recommendation rows for the stock launcher - unused with Glass Home
+com.google.android.feedback,SAFE,Sends feedback reports to Google
+com.google.android.tv.bugreportsender,SAFE,Bug report sender
+com.google.android.play.games,SAFE,Play Games app
+com.google.android.videos,SAFE,Google TV / Play Movies app - an app you may use
+com.google.android.youtube.tv,SAFE,YouTube - an app you may use
+com.google.android.youtube.tvmusic,SAFE,YouTube Music - an app you may use
+com.google.android.youtube.tvkids,SAFE,YouTube Kids - an app you may use
+com.google.android.marvin.talkback,SAFE,TalkBack screen reader - keep it if anyone in the home needs it
+com.google.android.syncadapters.calendar,SAFE,Calendar sync - not used on a TV
+com.google.android.syncadapters.contacts,SAFE,Contacts sync - not used on a TV
+com.google.android.onetimeinitializer,SAFE,Runs once after setup
+com.google.android.printservice.recommendation,SAFE,Printing suggestions
+com.android.printspooler,SAFE,Printing service - not used on a TV
+com.android.bips,SAFE,Built-in print service
+com.android.dreams.phototable,SAFE,Photo table screensaver
+com.android.htmlviewer,SAFE,HTML viewer for legal pages
+com.android.calllogbackup,SAFE,Call log backup - a TV has no phone
+com.android.egg,SAFE,Android easter egg
+com.android.traceur,SAFE,System tracing (developer tool)
+com.android.dynsystem,SAFE,Dynamic system updates (developer tool)
+com.android.simappdialog,SAFE,SIM dialog - a TV has no SIM
+com.android.stk,SAFE,SIM toolkit - a TV has no SIM
+com.android.bookmarkprovider,SAFE,Browser bookmarks storage
+com.android.providers.partnerbookmarks,SAFE,Partner bookmarks
+com.android.gallery3d,SAFE,Gallery app - an app you may use
+com.android.music,SAFE,Music app - an app you may use
+com.android.quicksearchbox,SAFE,Search box - not used on a TV
+com.android.wallpaper*,SAFE,Wallpaper tools - TVs don't use them
+com.android.providers.*,KEEP,Core content provider (settings / media / downloads / contacts)
+com.android.networkstack*,KEEP,Networking
+com.google.android.networkstack*,KEEP,Networking
+com.android.wifi*,KEEP,Wi-Fi
+com.google.android.wifi*,KEEP,Wi-Fi
+com.android.bluetooth*,KEEP,Bluetooth - the remote may use it
+com.google.android.bluetooth*,KEEP,Bluetooth - the remote may use it
+com.android.media*,KEEP,Media framework module
+com.google.android.media*,KEEP,Media framework module
+com.android.inputmethod*,KEEP,Keyboard
+com.google.android.inputmethod*,KEEP,Keyboard
+com.google.android.gms.*,KEEP,Google Play services
+com.google.android.gsf.*,KEEP,Google services framework
+com.android.tv.*,KEEP,TV system component
+com.android.cts.*,KEEP,Certification stub
+com.android.internal.*,KEEP,Resource overlay - uses no RAM
+*overlay*,KEEP,Resource overlay - uses no RAM
+com.mediatek.*,KEEP,Chipset service (tuner / HDMI / picture / sound)
+com.mstar.*,KEEP,Chipset service (tuner / HDMI / picture / sound)
+com.realtek.*,KEEP,Chipset service (tuner / HDMI / picture / sound)
+com.amlogic.*,KEEP,Chipset service (tuner / HDMI / picture / sound)
+com.droidlogic.*,KEEP,Chipset service (tuner / HDMI / picture / sound)
+com.tcl.guard,SAFE,TCL Safety Guard (cleaner and online support) - runs permanently and is not needed
+com.tcl.usercenter,SAFE,TCL account (login / QR phone binding) - starts at every boot; only needed if you sign in to a TCL account
+com.tcl.messagebox,SAFE,TCL message box (promotional notices)
+com.tcl.esticker,SAFE,Shop-display feature sticker overlay
+android.autoinstalls.config.tcl.device,SAFE,Play Auto Installs config - pushes promoted apps after setup
+com.android.se,SAFE,Secure Element service for SIM/NFC chips - a TV has none
+com.tcl.waterfall.overseas,SAFE,TCL Channel (free streaming channels) - an app you may use
+com.tcl.copydatatotv,SAFE,TCL file transfer app - an app you may use
+com.tcl.smartalexa,SAFE,Alexa integration - only if you don't use Alexa
+com.tcl.t_solo,SAFE,T-Solo app - an app you may use
+com.tcl.dashboard,RISKY,TCL Dashboard / gift box - may be tied to a remote button
+com.tcl.partnercustomizer,RISKY,Customises the stock launcher's rows (protected by TCL)
+com.google.android.apps.nbu.smartconnect.tv,RISKY,Google phone-to-TV connection component - purpose not confirmed
+com.android.dreams.basic,KEEP,Basic screensaver - the fallback when Ambient Mode (backdrop) is disabled
+com.tcl.ttvs,KEEP,TCL TV service core (also runs a native daemon)
+com.tcl.system.server,KEEP,TCL system server
+com.tcl.tv,KEEP,Live TV and inputs (HDMI / antenna)
+com.tcl.tvinput,KEEP,TV input service (HDMI / antenna)
+com.tcl.autopair,KEEP,Remote pairing
+com.tcl.tcl_bt_rcu_service,KEEP,Bluetooth remote service
+com.tcl.micmanager,KEEP,Remote microphone
+com.tcl.common.shortcutmenu,KEEP,Remote hot keys
+com.tcl.suspension,KEEP,Quick panel (remote button)
+com.tcl.settings,KEEP,TCL settings
+com.tcl.providers.config,KEEP,TCL configuration provider
+com.tcl.initsetup,KEEP,First-time setup
+com.tcl.factory.view,KEEP,Factory / service menu
+com.tcl.useragreement,KEEP,User agreement
+com.tcl.android.webview,KEEP,TCL WebView
+com.tcl.keyhelp,KEEP,Remote key help
+com.tcl.audioplayer,KEEP,Plays media from USB drives
+com.tcl.imageplayer,KEEP,Plays media from USB drives
+com.tcl.videoplayer,KEEP,Plays media from USB drives
+com.tcl.ui_mediaCenter,KEEP,Media centre for USB drives
+com.dolby.android.audio.service,KEEP,Dolby audio processing
+com.android.captiveportallogin,KEEP,Wi-Fi sign-in pages (hotels / hotspots)
+com.android.pacprocessor,KEEP,Network proxy auto-config
+com.android.hotspot2.osulogin,KEEP,Wi-Fi Passpoint sign-up
+com.android.settings.intelligence,KEEP,Settings search
+com.android.soundpicker,KEEP,Sound picker
+com.google.android.sss.authbridge,KEEP,Google sign-in bridge used by setup
+com.google.android.tv.assistant,KEEP,Assistant LED service
+*_rro_*,KEEP,Resource overlay - uses no RAM
+com.tcl.*,REVIEW,TCL / iFFALCON vendor app - ask Claude to review it with your inventory

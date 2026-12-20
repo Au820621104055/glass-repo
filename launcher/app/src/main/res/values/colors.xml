@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown for the few milliseconds before the wallpaper is ready: matches its average tone. -->
+    <color name="glass_window">#FF0B1030</color>
+    <color name="glass_icon_bg">#FF0B1033</color>
+</resources>

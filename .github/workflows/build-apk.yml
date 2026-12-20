@@ -1,0 +1,36 @@
+# Builds the Glass Home launcher on GitHub's servers, so nothing has to be built on your PC.
+# Result: Actions tab -> latest run -> Artifacts -> "GlassHome-apk" (a zip with the APK).
+name: Build Glass Home APK
+
+on:
+  push:
+    paths:
+      - 'launcher/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build release APK
+        working-directory: launcher
+        run: gradle assembleRelease --console=plain
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GlassHome-apk
+          path: launcher/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error

@@ -1,0 +1,15 @@
+# Build outputs and local toolchain
+launcher/.gradle/
+launcher/build/
+launcher/app/build/
+launcher/local.properties
+.toolchain/
+dist/
+tools/platform-tools/
+
+# Personal TV data (device address, plans, logs, snapshots)
+tv-data/
+
+# IDE
+.idea/
+*.iml
