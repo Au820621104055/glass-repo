@@ -145,23 +145,33 @@ fun InputTile(input: TvInputItem, focusRequester: FocusRequester, onClick: () ->
     }
 }
 
-/** App tile: the app's icon on glass, with its name below the icon. */
+/** App tile: the app's icon on glass, with its name below the icon. A dot marks favourites. */
 @Composable
-fun AppIconTile(app: AppEntry, focusRequester: FocusRequester, onClick: () -> Unit, onMenu: () -> Unit) {
-    val icon = rememberAppIcon(app, 48.dp)
+fun AppIconTile(
+    app: AppEntry,
+    focusRequester: FocusRequester,
+    onClick: () -> Unit,
+    onMenu: () -> Unit,
+    width: Dp = 132.dp,
+    height: Dp = 108.dp,
+    iconSize: Dp = 48.dp,
+    favourite: Boolean = false,
+) {
+    val icon = rememberAppIcon(app, iconSize)
+    val accent = LocalPalette.current.accent
     GlassButton(
         focusRequester = focusRequester,
         onClick = onClick,
         onLongClick = onMenu,
-        modifier = Modifier.size(132.dp, 108.dp),
+        modifier = Modifier.size(width, height),
         corner = 20.dp,
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) {
                 if (icon != null) {
                     val image = remember(icon) { icon.asImageBitmap() }
-                    Image(image, contentDescription = null, modifier = Modifier.size(48.dp), filterQuality = FilterQuality.Low)
+                    Image(image, contentDescription = null, modifier = Modifier.size(iconSize), filterQuality = FilterQuality.Low)
                 }
             }
             GlassText(
@@ -169,7 +179,16 @@ fun AppIconTile(app: AppEntry, focusRequester: FocusRequester, onClick: () -> Un
                 size = 13.sp,
                 weight = FontWeight.Medium,
                 align = TextAlign.Center,
-                modifier = Modifier.padding(top = 8.dp, start = 8.dp, end = 8.dp),
+                modifier = Modifier.padding(top = 9.dp, start = 8.dp, end = 8.dp),
+            )
+        }
+        if (favourite) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp)
+                    .size(7.dp)
+                    .drawBehind { drawCircle(accent) },
             )
         }
     }
@@ -232,9 +251,38 @@ fun CircleButton(glyph: Glyph, focusRequester: FocusRequester, onClick: () -> Un
     }
 }
 
-/** One row of the Settings sheet: name on the left, current value on the right. */
+/** Round glass badge holding an icon (settings rows and cards). */
 @Composable
-fun SettingsRow(label: String, value: String?, focusRequester: FocusRequester, onFocused: () -> Unit, onClick: () -> Unit) {
+fun IconBadge(glyph: Glyph, focused: Boolean, diameter: Dp) {
+    val palette = LocalPalette.current
+    Box(
+        modifier = Modifier
+            .size(diameter)
+            .drawBehind {
+                val fill = when {
+                    focused && palette.dark -> palette.onFocused.copy(alpha = 0.10f)
+                    focused -> palette.glow.copy(alpha = 0.22f)
+                    palette.dark -> Color.White.copy(alpha = 0.10f)
+                    else -> Color.White.copy(alpha = 0.70f)
+                }
+                drawCircle(fill)
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        GlyphIcon(glyph, if (focused) palette.onFocused else palette.text, Modifier.size(diameter * 0.50f))
+    }
+}
+
+/** One row of the Settings sheet: icon, name, and the current value on the right. */
+@Composable
+fun SettingsRow(
+    label: String,
+    value: String?,
+    focusRequester: FocusRequester,
+    onFocused: () -> Unit,
+    onClick: () -> Unit,
+    glyph: Glyph? = null,
+) {
     val palette = LocalPalette.current
     GlassButton(
         focusRequester = focusRequester,
@@ -252,13 +300,59 @@ fun SettingsRow(label: String, value: String?, focusRequester: FocusRequester, o
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 22.dp),
+                .padding(start = if (glyph != null) 12.dp else 22.dp, end = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GlassText(label, 17.sp, color = if (focused) palette.onFocused else palette.text)
+            if (glyph != null) {
+                IconBadge(glyph, focused, 32.dp)
+                Spacer(Modifier.size(14.dp))
+            }
+            GlassText(label, 16.sp, color = if (focused) palette.onFocused else palette.text, weight = FontWeight.Medium)
             Spacer(Modifier.weight(1f))
             if (value != null) {
-                GlassText(value, 15.sp, color = if (focused) palette.onFocused.copy(alpha = 0.7f) else palette.textSecondary)
+                GlassText(value, 14.sp, color = if (focused) palette.onFocused.copy(alpha = 0.7f) else palette.textSecondary)
+            }
+        }
+    }
+}
+
+/** Big settings card (the top pair of the Settings sheet): icon, name and status. */
+@Composable
+fun HeroSettingCard(
+    label: String,
+    value: String?,
+    glyph: Glyph,
+    focusRequester: FocusRequester,
+    onFocused: () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalPalette.current
+    GlassButton(
+        focusRequester = focusRequester,
+        onClick = onClick,
+        modifier = modifier.height(120.dp),
+        corner = 22.dp,
+        focusScale = 1.04f,
+        rest = palette.row,
+        focusedFill = palette.rowFocused,
+        onFocusChange = { if (it) onFocused() },
+    ) { focused ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(start = 16.dp, top = 16.dp, end = 14.dp, bottom = 14.dp),
+        ) {
+            IconBadge(glyph, focused, 38.dp)
+            Spacer(Modifier.weight(1f))
+            GlassText(label, 16.sp, color = if (focused) palette.onFocused else palette.text, weight = FontWeight.Medium)
+            if (value != null) {
+                GlassText(
+                    value,
+                    13.sp,
+                    color = if (focused) palette.onFocused.copy(alpha = 0.7f) else palette.textSecondary,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
             }
         }
     }

@@ -703,6 +703,14 @@ function Invoke-Install {
     } else {
         Write-Note 'An app is open on the TV, so Glass Home was updated quietly in the background.'
     }
+    # TCL shows its first-time "Environment: Home / Shop" screen if the home app restarts at
+    # the wrong moment. If it appeared, put Glass Home back on top (that dismisses it).
+    Start-Sleep -Seconds 2
+    $front = ((Invoke-TvShell 'dumpsys activity activities | grep -m1 mResumedActivity') -join ' ')
+    if ($front -match 'com\.tcl\.initsetup') {
+        Invoke-TvShell "am start -a android.intent.action.MAIN -c android.intent.category.HOME -n $LauncherHome" | Out-Null
+        Write-Note 'TCL setup screen appeared after the update and was dismissed (Glass Home is back).'
+    }
 
     if ($DisableStock) {
         Disable-StockLaunchers

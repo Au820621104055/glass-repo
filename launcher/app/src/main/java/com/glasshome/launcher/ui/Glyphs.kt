@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 
 /** Tiny hand-drawn icons, which avoids pulling in an icon library. */
-enum class Glyph { Grid, Gear, Palette, Mic, Input, Home, Search, Play, Previous, Next, Wifi, Picture, Tv }
+enum class Glyph { Grid, Gear, Palette, Mic, Input, Home, Search, Play, Previous, Next, Wifi, Picture, Tv, Speaker, Equalizer, Bluetooth, Remote, Clock }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier) {
@@ -34,8 +34,92 @@ fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier) {
             Glyph.Wifi -> drawWifi(color)
             Glyph.Picture -> drawPicture(color)
             Glyph.Tv -> drawTv(color)
+            Glyph.Speaker -> drawSpeaker(color)
+            Glyph.Equalizer -> drawEqualizer(color)
+            Glyph.Bluetooth -> drawBluetooth(color)
+            Glyph.Remote -> drawRemote(color)
+            Glyph.Clock -> drawClock(color)
         }
     }
+}
+
+private fun DrawScope.drawSpeaker(color: Color) {
+    val r = size.minDimension / 2f
+    val c = center
+    val stroke = r * 0.14f
+    val cone = Path().apply {
+        moveTo(c.x - r * 0.85f, c.y - r * 0.28f)
+        lineTo(c.x - r * 0.45f, c.y - r * 0.28f)
+        lineTo(c.x - r * 0.02f, c.y - r * 0.70f)
+        lineTo(c.x - r * 0.02f, c.y + r * 0.70f)
+        lineTo(c.x - r * 0.45f, c.y + r * 0.28f)
+        lineTo(c.x - r * 0.85f, c.y + r * 0.28f)
+        close()
+    }
+    drawPath(cone, color)
+    for (k in 1..2) {
+        val radius = r * (0.28f + 0.30f * k)
+        drawArc(
+            color = color,
+            startAngle = -45f,
+            sweepAngle = 90f,
+            useCenter = false,
+            topLeft = Offset(c.x - r * 0.05f - radius, c.y - radius),
+            size = Size(radius * 2f, radius * 2f),
+            style = Stroke(width = stroke, cap = StrokeCap.Round),
+        )
+    }
+}
+
+private fun DrawScope.drawEqualizer(color: Color) {
+    val r = size.minDimension / 2f
+    val c = center
+    val stroke = r * 0.14f
+    val knobs = floatArrayOf(-0.30f, 0.35f, -0.05f)
+    for (i in 0..2) {
+        val x = c.x + (i - 1) * r * 0.62f
+        drawLine(color, Offset(x, c.y - r * 0.80f), Offset(x, c.y + r * 0.80f), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawCircle(color, radius = r * 0.22f, center = Offset(x, c.y + knobs[i] * r * 1.6f))
+    }
+}
+
+private fun DrawScope.drawBluetooth(color: Color) {
+    val r = size.minDimension / 2f
+    val c = center
+    val rune = Path().apply {
+        moveTo(c.x - r * 0.42f, c.y - r * 0.40f)
+        lineTo(c.x + r * 0.40f, c.y + r * 0.38f)
+        lineTo(c.x, c.y + r * 0.82f)
+        lineTo(c.x, c.y - r * 0.82f)
+        lineTo(c.x + r * 0.40f, c.y - r * 0.38f)
+        lineTo(c.x - r * 0.42f, c.y + r * 0.40f)
+    }
+    drawPath(rune, color, style = Stroke(width = r * 0.15f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
+
+private fun DrawScope.drawRemote(color: Color) {
+    val r = size.minDimension / 2f
+    val c = center
+    val stroke = r * 0.13f
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(c.x - r * 0.40f, c.y - r * 0.92f),
+        size = Size(r * 0.80f, r * 1.84f),
+        cornerRadius = CornerRadius(r * 0.30f),
+        style = Stroke(width = stroke),
+    )
+    drawCircle(color, radius = r * 0.20f, center = Offset(c.x, c.y - r * 0.38f), style = Stroke(width = stroke))
+    drawCircle(color, radius = r * 0.08f, center = Offset(c.x, c.y + r * 0.20f))
+    drawCircle(color, radius = r * 0.08f, center = Offset(c.x, c.y + r * 0.52f))
+}
+
+private fun DrawScope.drawClock(color: Color) {
+    val r = size.minDimension / 2f
+    val c = center
+    val stroke = r * 0.14f
+    drawCircle(color, radius = r * 0.82f, center = c, style = Stroke(width = stroke))
+    drawLine(color, c, Offset(c.x, c.y - r * 0.48f), strokeWidth = stroke, cap = StrokeCap.Round)
+    drawLine(color, c, Offset(c.x + r * 0.36f, c.y + r * 0.10f), strokeWidth = stroke, cap = StrokeCap.Round)
 }
 
 private fun DrawScope.drawWifi(color: Color) {

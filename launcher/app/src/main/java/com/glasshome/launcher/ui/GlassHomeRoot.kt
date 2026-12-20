@@ -232,40 +232,52 @@ private fun HomeContent(
     )
 
     val settingItems = listOf(
-        SettingItem("network", "Wi-Fi & network", network) { actions.openNetwork() },
-        SettingItem("picture", "Picture", null) { actions.openPicture() },
-        SettingItem("sound", "Sound", null) { actions.openSound() },
-        SettingItem("soundmode", "Sound mode", null) { actions.openSoundMode() },
-        SettingItem("bluetooth", "Bluetooth & remotes", null) { actions.openBluetooth() },
-        SettingItem("inputs", "Inputs", if (inputs.isEmpty()) null else "${inputs.size}") { actions.openInputs() },
+        // The two big cards at the top.
         SettingItem(
-            "buttons",
-            "Remote buttons",
+            "network", "Wi-Fi & network",
+            if (network == "Offline") "Not connected" else "Connected \u00B7 $network",
+            Glyph.Wifi, hero = true,
+        ) { actions.openNetwork() },
+        SettingItem("picture", "Picture", "Mode \u00B7 brightness", Glyph.Picture, hero = true) { actions.openPicture() },
+
+        SettingItem("sound", "Sound", null, Glyph.Speaker, section = "SOUND") { actions.openSound() },
+        SettingItem("soundmode", "Sound mode", null, Glyph.Equalizer, section = "SOUND") { actions.openSoundMode() },
+
+        SettingItem("bluetooth", "Bluetooth & remotes", null, Glyph.Bluetooth, section = "CONNECTIONS") { actions.openBluetooth() },
+        SettingItem(
+            "inputs", "Inputs", if (inputs.isEmpty()) null else "${inputs.size} sources",
+            Glyph.Input, section = "CONNECTIONS",
+        ) { actions.openInputs() },
+        SettingItem(
+            "buttons", "Remote buttons",
             when {
                 !buttonServiceOn -> "Off"
                 mappings.isEmpty() -> "None"
                 else -> "${mappings.size} mapped"
             },
+            Glyph.Remote, section = "CONNECTIONS",
         ) {
             buttonsStep = ButtonsStep.List
             overlay = Overlay.Buttons
         },
-        SettingItem("theme", "Theme", if (dark) "Dark" else "Light") {
+
+        SettingItem("theme", "Theme", if (dark) "Dark" else "Light", Glyph.Palette, section = "HOME SCREEN") {
             changeBackground { wallpapers.setDark(!dark) }
         },
-        SettingItem("background", "Background", wallpapers.nameOf(selectedBackground)) {
+        SettingItem("background", "Background", wallpapers.nameOf(selectedBackground), Glyph.Picture, section = "HOME SCREEN") {
             overlay = Overlay.Background
         },
-        SettingItem("apps", "Apps", null) { actions.openAppsSettings() },
-        SettingItem("datetime", "Date & time", null) { actions.openDateTime() },
-        SettingItem("all", "All settings", null) { actions.openSettings() },
+
+        SettingItem("apps", "Apps", null, Glyph.Grid, section = "SYSTEM") { actions.openAppsSettings() },
+        SettingItem("datetime", "Date & time", null, Glyph.Clock, section = "SYSTEM") { actions.openDateTime() },
+        SettingItem("all", "All settings", null, Glyph.Gear, section = "SYSTEM") { actions.openSettings() },
     )
 
     Box(Modifier.fillMaxSize()) {
         WallpaperBackdrop(LocalWallpaper.current)
 
         when (overlay) {
-            Overlay.AllApps -> FadeIn { AllAppsSheet(apps, gridState, focus, handlers) }
+            Overlay.AllApps -> FadeIn { AllAppsSheet(apps, pins, gridState, focus, handlers) }
             Overlay.Background -> FadeIn {
                 WallpaperPicker(
                     store = wallpapers,
