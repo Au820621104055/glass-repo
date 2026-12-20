@@ -13,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -22,20 +23,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.glasshome.launcher.data.AppEntry
 import com.glasshome.launcher.data.AppRepository
+import com.glasshome.launcher.data.TvInputItem
+import com.glasshome.launcher.data.TvInputs
+import com.glasshome.launcher.data.networkLabel
 import com.glasshome.launcher.wallpaper.WallpaperStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What the UI asks the activity to do. */
 interface HomeActions {
     fun launchApp(app: AppEntry)
+    fun openInput(input: TvInputItem)
     fun openInputs()
     fun openSearch()
+    fun openNetwork()
+    fun openPicture()
+    fun openSound()
+    fun openSoundMode()
+    fun openBluetooth()
+    fun openAppsSettings()
+    fun openDateTime()
     fun openSettings()
     fun openAppInfo(packageName: String)
 }
@@ -60,15 +75,19 @@ fun GlassHomeRoot(
         Density(base.density * scale, base.fontScale.coerceAtMost(1.15f))
     }
     val wallpaper by wallpapers.current.collectAsStateWithLifecycle()
+    val dark by wallpapers.dark.collectAsStateWithLifecycle()
 
     CompositionLocalProvider(
         LocalDensity provides density,
         LocalWallpaper provides wallpaper,
         LocalArtCache provides repository.art,
+        LocalPalette provides if (dark) Palettes.Dark else Palettes.Light,
     ) {
         HomeContent(repository, wallpapers, homeSignal, actions)
     }
 }
+
+private enum class Overlay { None, Settings, AllApps, Background }
 
 private class MenuRequest(val app: AppEntry, val fromGrid: Boolean)
 
@@ -79,72 +98,68 @@ private fun HomeContent(
     homeSignal: Int,
     actions: HomeActions,
 ) {
+    val context = LocalContext.current
     val apps by repository.apps.collectAsStateWithLifecycle()
     val pins by repository.pins.collectAsStateWithLifecycle()
-    val recents by repository.recents.collectAsStateWithLifecycle()
     val loaded by repository.loaded.collectAsStateWithLifecycle()
+    val dark by wallpapers.dark.collectAsStateWithLifecycle()
+    val selectedBackground by wallpapers.selected.collectAsStateWithLifecycle()
     val byPackage = remember(apps) { apps.associateBy { it.packageName } }
     val homeApps = remember(byPackage, pins) {
         pins.mapNotNull { byPackage[it] }.ifEmpty { apps.take(8) }
     }
     val latestHomeApps by rememberUpdatedState(homeApps)
+    val inputs by produceState(emptyList<TvInputItem>()) {
+        value = withContext(Dispatchers.IO) { TvInputs.load(context) }
+    }
 
-    var page by remember { mutableStateOf(Page.Home) }
+    var overlay by remember { mutableStateOf(Overlay.None) }
+    var settingsFocus by remember { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf<MenuRequest?>(null) }
-    var picker by remember { mutableStateOf(false) }
     var pendingFocus by remember { mutableStateOf<String?>(null) }
-    var spotlightPackage by remember { mutableStateOf<String?>(null) }
     val focus = remember { FocusRegistry() }
-    val rowState = rememberLazyListState()
+    val inputsState = rememberLazyListState()
+    val appsState = rememberLazyListState()
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     val dip = remember { Animatable(0f) }
-    var wallpaperJob by remember { mutableStateOf<Job?>(null) }
+    var backgroundJob by remember { mutableStateOf<Job?>(null) }
     val now = rememberMinuteTicker()
+    val network = remember(now) { networkLabel(context) }
 
     fun firstHomeKey(): String =
         latestHomeApps.firstOrNull()?.let { homeKey(it.packageName) } ?: KEY_ALL_APPS
 
-    // Spotlight: the focused favourite (or the first one).
-    val spotlight = homeApps.firstOrNull { it.packageName == spotlightPackage } ?: homeApps.firstOrNull()
-    val spotlightMeta = spotlight?.let { s ->
-        val opened = recents.firstOrNull { it.packageName == s.packageName }
-        if (opened != null) "Last opened ${timeAgo(opened.time, now)}" else "Pinned to your Home"
-    } ?: ""
-
-    // Put focus on the first favourite once the app list is known.
+    // Put focus on the first app once the app list is known.
     LaunchedEffect(loaded) {
         if (loaded && pendingFocus == null) pendingFocus = firstHomeKey()
     }
 
-    // Moves focus to the requested element once it's on screen. If it has scrolled away,
-    // focus the first visible card instead, so the remote never ends up with nothing focused.
-    LaunchedEffect(pendingFocus, page) {
+    // Moves focus to the requested element once it's on screen; falls back to a safe target.
+    LaunchedEffect(pendingFocus, overlay) {
         val key = pendingFocus ?: return@LaunchedEffect
         if (!focus[key].requestFocusSafely()) {
-            val fallback = when (page) {
-                Page.Home -> (rowState.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? String)
+            val fallback = when (overlay) {
+                Overlay.AllApps -> (gridState.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? String)?.let { gridKey(it) }
+                else -> (appsState.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? String)
                     ?.let { if (it == KEY_ALL_APPS) it else homeKey(it) }
-                Page.AllApps -> (gridState.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? String)
-                    ?.let { gridKey(it) }
             }
-            (fallback ?: KEY_NAV_HOME).let { focus[it].requestFocusSafely() }
+            (fallback ?: KEY_PILL_SETTINGS).let { focus[it].requestFocusSafely() }
         }
         pendingFocus = null
     }
 
-    // Home pressed while already home: close everything and go back to the first favourite.
+    // Home pressed while already home: close everything and go back to the first app.
     LaunchedEffect(homeSignal) {
         if (homeSignal == 0) return@LaunchedEffect
         menu = null
-        picker = false
-        spotlightPackage = null
-        if (page != Page.Home) {
-            page = Page.Home
-            withFrameNanos { } // let the row compose and lay out before scrolling it
+        if (overlay != Overlay.None) {
+            overlay = Overlay.None
+            withFrameNanos { } // let the rows compose and lay out before scrolling them
             withFrameNanos { }
         }
-        rowState.scrollToItem(0)
+        appsState.scrollToItem(0)
+        inputsState.scrollToItem(0)
         pendingFocus = firstHomeKey()
     }
 
@@ -153,50 +168,78 @@ private fun HomeContent(
         pendingFocus = refocus
     }
 
+    // Changes the background behind a brief dip, so the swap never looks abrupt.
+    fun changeBackground(change: suspend () -> Unit) {
+        if (backgroundJob?.isActive == true) return
+        backgroundJob = scope.launch {
+            dip.animateTo(0.5f, tween(140))
+            change()
+            dip.animateTo(0f, tween(320))
+        }
+    }
+
     BackHandler(enabled = menu != null) {
         val request = menu
         closeMenu(request?.let { if (it.fromGrid) gridKey(it.app.packageName) else homeKey(it.app.packageName) })
     }
-    BackHandler(enabled = menu == null && picker) {
-        picker = false
-        pendingFocus = KEY_NAV_WALLPAPER
-    }
-    BackHandler(enabled = menu == null && !picker && page == Page.AllApps) {
-        page = Page.Home
-        pendingFocus = spotlight?.let { homeKey(it.packageName) } ?: firstHomeKey()
-    }
-
-    // Changes the background behind a brief dip to dark, so the swap never looks abrupt.
-    fun changeBackground(change: suspend () -> Unit) {
-        if (wallpaperJob?.isActive == true) return
-        wallpaperJob = scope.launch {
-            dip.animateTo(0.55f, tween(140))
-            change()
-            dip.animateTo(0f, tween(320))
+    BackHandler(enabled = menu == null && overlay != Overlay.None) {
+        when (overlay) {
+            Overlay.Background -> {
+                settingsFocus = "background"
+                overlay = Overlay.Settings
+            }
+            Overlay.AllApps -> {
+                overlay = Overlay.None
+                pendingFocus = KEY_ALL_APPS
+            }
+            else -> {
+                overlay = Overlay.None
+                pendingFocus = KEY_PILL_SETTINGS
+            }
         }
     }
 
     val handlers = HomeHandlers(
         onLaunch = actions::launchApp,
         onMenu = { app, fromGrid -> menu = MenuRequest(app, fromGrid) },
-        onSpotlight = { spotlightPackage = it.packageName },
-        onHome = { page = Page.Home },
-        onAllApps = { page = Page.AllApps },
-        onAllAppsFromRow = {
-            page = Page.AllApps
-            pendingFocus = apps.firstOrNull()?.let { gridKey(it.packageName) } ?: KEY_NAV_APPS
+        onInput = actions::openInput,
+        onAllApps = {
+            overlay = Overlay.AllApps
+            pendingFocus = apps.firstOrNull()?.let { gridKey(it.packageName) }
         },
-        onInputs = actions::openInputs,
         onSearch = actions::openSearch,
-        onWallpaper = { picker = true },
-        onSettings = actions::openSettings,
+        onNetwork = actions::openNetwork,
+        onPicture = actions::openPicture,
+        onSettings = {
+            settingsFocus = null
+            overlay = Overlay.Settings
+        },
+    )
+
+    val settingItems = listOf(
+        SettingItem("network", "Wi-Fi & network", network) { actions.openNetwork() },
+        SettingItem("picture", "Picture", null) { actions.openPicture() },
+        SettingItem("sound", "Sound", null) { actions.openSound() },
+        SettingItem("soundmode", "Sound mode", null) { actions.openSoundMode() },
+        SettingItem("bluetooth", "Bluetooth & remotes", null) { actions.openBluetooth() },
+        SettingItem("inputs", "Inputs", if (inputs.isEmpty()) null else "${inputs.size}") { actions.openInputs() },
+        SettingItem("theme", "Theme", if (dark) "Dark" else "Light") {
+            changeBackground { wallpapers.setDark(!dark) }
+        },
+        SettingItem("background", "Background", wallpapers.nameOf(selectedBackground)) {
+            overlay = Overlay.Background
+        },
+        SettingItem("apps", "Apps", null) { actions.openAppsSettings() },
+        SettingItem("datetime", "Date & time", null) { actions.openDateTime() },
+        SettingItem("all", "All settings", null) { actions.openSettings() },
     )
 
     Box(Modifier.fillMaxSize()) {
-        WallpaperBackdrop(LocalWallpaper.current, frosted = false)
+        WallpaperBackdrop(LocalWallpaper.current)
 
-        if (picker) {
-            FadeIn {
+        when (overlay) {
+            Overlay.AllApps -> FadeIn { AllAppsSheet(apps, gridState, focus, handlers) }
+            Overlay.Background -> FadeIn {
                 WallpaperPicker(
                     store = wallpapers,
                     focus = focus,
@@ -204,20 +247,21 @@ private fun HomeContent(
                     onBlur = { level -> changeBackground { wallpapers.setBlur(level) } },
                 )
             }
-        } else {
-            HomeScreen(
-                page = page,
-                homeApps = homeApps,
-                apps = apps,
-                pins = pins,
-                spotlight = spotlight,
-                spotlightMeta = spotlightMeta,
-                now = now,
-                rowState = rowState,
-                gridState = gridState,
-                focus = focus,
-                handlers = handlers,
-            )
+            else -> {
+                HomeScreen(
+                    homeApps = homeApps,
+                    inputs = inputs,
+                    network = network,
+                    now = now,
+                    inputsState = inputsState,
+                    appsState = appsState,
+                    focus = focus,
+                    handlers = handlers,
+                )
+                if (overlay == Overlay.Settings) {
+                    FadeIn { SettingsSheet(settingItems, focus, settingsFocus) }
+                }
+            }
         }
 
         menu?.let { request ->
@@ -258,12 +302,12 @@ private fun HomeContent(
             )
         }
 
-        // Brief dip to dark while the wallpaper changes (a layer with alpha 0 isn't drawn).
+        // Brief dip while the background changes (a layer with alpha 0 isn't drawn).
         Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = dip.value }
-                .background(Color.Black),
+                .background(if (dark) Color.Black else Color.White),
         )
     }
 }

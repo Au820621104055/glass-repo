@@ -2,195 +2,116 @@ package com.glasshome.launcher.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.glasshome.launcher.data.AppEntry
+import com.glasshome.launcher.data.TvInputItem
 
-enum class Page { Home, AllApps }
-
-/** Everything the window's controls can ask for. */
+/** What the home screen's controls can ask for. */
 class HomeHandlers(
     val onLaunch: (AppEntry) -> Unit,
     val onMenu: (app: AppEntry, fromGrid: Boolean) -> Unit,
-    val onSpotlight: (AppEntry) -> Unit,
-    val onHome: () -> Unit,
+    val onInput: (TvInputItem) -> Unit,
     val onAllApps: () -> Unit,
-    val onAllAppsFromRow: () -> Unit,
-    val onInputs: () -> Unit,
     val onSearch: () -> Unit,
-    val onWallpaper: () -> Unit,
+    val onNetwork: () -> Unit,
+    val onPicture: () -> Unit,
     val onSettings: () -> Unit,
 )
 
 /**
- * One large near-black smoked-glass window (sidebar + page) floating over the blurred
- * background, as in the visionOS-style reference design.
+ * Home, laid out like the reference: big clock top-left, quick pills top-right, then a row
+ * of input tiles and a row of app tiles, all glass over the blurred background.
  */
 @Composable
 fun HomeScreen(
-    page: Page,
     homeApps: List<AppEntry>,
-    apps: List<AppEntry>,
-    pins: List<String>,
-    spotlight: AppEntry?,
-    spotlightMeta: String,
+    inputs: List<TvInputItem>,
+    network: String,
     now: Long,
-    rowState: LazyListState,
-    gridState: LazyGridState,
-    focus: FocusRegistry,
-    handlers: HomeHandlers,
-) {
-    Box(Modifier.fillMaxSize()) {
-        GlassPanel(
-            modifier = Modifier
-                .padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 18.dp)
-                .fillMaxSize(),
-            corner = 30.dp,
-            tint = Glass.WindowTint,
-        ) {
-            Row(
-                Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(30.dp)),
-            ) {
-                Sidebar(
-                    page = page,
-                    now = now,
-                    focus = focus,
-                    handlers = handlers,
-                    modifier = Modifier
-                        .width(196.dp)
-                        .fillMaxHeight()
-                        .background(Glass.SidebarTint),
-                )
-                Box(
-                    Modifier
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(Glass.Divider),
-                )
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                ) {
-                    key(page) {
-                        FadeIn {
-                            when (page) {
-                                Page.Home -> HomePage(homeApps, spotlight, spotlightMeta, now, rowState, focus, handlers)
-                                Page.AllApps -> AllAppsPage(apps, pins, gridState, focus, handlers)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HomePage(
-    homeApps: List<AppEntry>,
-    spotlight: AppEntry?,
-    spotlightMeta: String,
-    now: Long,
-    rowState: LazyListState,
+    inputsState: LazyListState,
+    appsState: LazyListState,
     focus: FocusRegistry,
     handlers: HomeHandlers,
 ) {
     Column(
         Modifier
             .fillMaxSize()
-            .padding(top = 20.dp),
+            .padding(start = 56.dp, end = 50.dp, top = 36.dp, bottom = 26.dp),
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 22.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SectionTitle("Spotlight")
-            Spacer(Modifier.weight(1f))
-            GlassText(greetingFor(now), 13.sp, color = Glass.TextTertiary)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            BigClock(now, Modifier.weight(1f))
+            Row(
+                modifier = Modifier.padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircleButton(Glyph.Mic, focus[KEY_SEARCH], handlers.onSearch)
+                PillButton(Glyph.Wifi, network, focus[KEY_PILL_NETWORK], handlers.onNetwork)
+                PillButton(Glyph.Picture, "Picture", focus[KEY_PILL_PICTURE], handlers.onPicture)
+                CircleButton(Glyph.Gear, focus[KEY_PILL_SETTINGS], handlers.onSettings)
+            }
         }
-        Spacer(Modifier.height(14.dp))
-        SpotlightCard(
-            app = spotlight,
-            meta = spotlightMeta,
-            modifier = Modifier
-                .padding(horizontal = 22.dp)
-                .fillMaxWidth()
-                .height(236.dp),
-        )
-        Spacer(Modifier.height(20.dp))
-        SectionTitle("Favourites", Modifier.padding(start = 22.dp))
+
+        Spacer(Modifier.weight(1f))
+
+        if (inputs.isNotEmpty()) {
+            SectionLabel("INPUTS")
+            LazyRow(
+                state = inputsState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(112.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                items(inputs, key = { it.id }) { input ->
+                    InputTile(input, focus[inputKey(input.id)]) { handlers.onInput(input) }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+
+        SectionLabel("APPS")
         LazyRow(
-            state = rowState,
+            state = appsState,
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
-            contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.Top,
+                .height(128.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             items(homeApps, key = { it.packageName }) { app ->
-                AppTile(
+                AppIconTile(
                     app = app,
                     focusRequester = focus[homeKey(app.packageName)],
                     onClick = { handlers.onLaunch(app) },
                     onMenu = { handlers.onMenu(app, false) },
-                    onFocused = { handlers.onSpotlight(app) },
                 )
             }
             item(key = KEY_ALL_APPS) {
-                GlassTile(
-                    label = "All apps",
-                    focusRequester = focus[KEY_ALL_APPS],
-                    onClick = handlers.onAllAppsFromRow,
-                    onLongClick = null,
-                ) {
-                    GlyphIcon(Glyph.Grid, Glass.TextPrimary, Modifier.size(26.dp))
-                }
+                AllAppsTile(focus[KEY_ALL_APPS], handlers.onAllApps)
             }
         }
-    }
-}
-
-/** Section heading with a chevron, as in the reference ("Continue Watching  >"). */
-@Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        GlassText(text, 17.sp, weight = FontWeight.SemiBold)
-        GlassText("\u203A", 20.sp, color = Glass.TextSecondary, modifier = Modifier.padding(start = 10.dp, bottom = 2.dp))
     }
 }
 
@@ -198,7 +119,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun FadeIn(content: @Composable () -> Unit) {
     val fade = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { fade.animateTo(1f, tween(220)) }
+    LaunchedEffect(Unit) { fade.animateTo(1f, tween(200)) }
     Box(
         Modifier
             .fillMaxSize()

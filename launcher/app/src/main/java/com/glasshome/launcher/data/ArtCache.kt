@@ -44,6 +44,18 @@ class ArtCache(private val pm: PackageManager) {
         cache.get(key) ?: render(app, width, height)?.also { cache.put(key, it) }
     }
 
+    /** The app's launcher icon, rendered once as a square bitmap of [size] pixels. */
+    fun peekIcon(app: AppEntry, size: Int): Bitmap? = cache.get(iconKey(app, size))?.bitmap
+
+    suspend fun loadIcon(app: AppEntry, size: Int): Bitmap? = withContext(dispatcher) {
+        val key = iconKey(app, size)
+        cache.get(key)?.bitmap ?: runCatching { pm.getActivityIcon(app.component).renderTo(size, size) }
+            .getOrNull()
+            ?.also { cache.put(key, AppArt(it, isBanner = false)) }
+    }
+
+    private fun iconKey(app: AppEntry, size: Int) = "${app.packageName}|${app.stamp}|icon$size"
+
     /** A tiny, heavily blurred copy of the banner: the colour glow behind the spotlight card. */
     fun peekGlow(app: AppEntry): Bitmap? = cache.get(glowKey(app))?.bitmap
 

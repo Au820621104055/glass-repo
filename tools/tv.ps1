@@ -694,7 +694,14 @@ function Invoke-Install {
 
     Write-Step 'Making Glass Home the default home screen'
     Set-HomeApp $LauncherPkg $LauncherHome
-    Invoke-TvShell "am start -a android.intent.action.MAIN -c android.intent.category.HOME -n $LauncherHome" | Out-Null
+    # Only bring Glass Home to the front if a home screen is showing: never interrupt an app.
+    $resumed = ((Invoke-TvShell 'dumpsys activity activities | grep -m1 mResumedActivity') -join ' ')
+    $onHome = ($resumed -match [regex]::Escape($LauncherPkg)) -or (@($StockLaunchers | Where-Object { $resumed -match [regex]::Escape($_) }).Count -gt 0)
+    if ($onHome) {
+        Invoke-TvShell "am start -a android.intent.action.MAIN -c android.intent.category.HOME -n $LauncherHome" | Out-Null
+    } else {
+        Write-Note 'An app is open on the TV, so Glass Home was updated quietly in the background.'
+    }
 
     if ($DisableStock) {
         Disable-StockLaunchers

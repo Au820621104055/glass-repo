@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 
 /** Tiny hand-drawn icons, which avoids pulling in an icon library. */
-enum class Glyph { Grid, Gear, Palette, Mic, Input, Home, Search, Play, Previous, Next }
+enum class Glyph { Grid, Gear, Palette, Mic, Input, Home, Search, Play, Previous, Next, Wifi, Picture, Tv }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier) {
@@ -31,8 +31,68 @@ fun GlyphIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier) {
             Glyph.Play -> drawPlay(color)
             Glyph.Previous -> drawSkip(color, forward = false)
             Glyph.Next -> drawSkip(color, forward = true)
+            Glyph.Wifi -> drawWifi(color)
+            Glyph.Picture -> drawPicture(color)
+            Glyph.Tv -> drawTv(color)
         }
     }
+}
+
+private fun DrawScope.drawWifi(color: Color) {
+    val r = size.minDimension / 2f
+    val c = center
+    val stroke = r * 0.16f
+    val base = Offset(c.x, c.y + r * 0.62f)
+    for (k in 1..3) {
+        val radius = r * 0.42f * k
+        drawArc(
+            color = color,
+            startAngle = -135f,
+            sweepAngle = 90f,
+            useCenter = false,
+            topLeft = Offset(base.x - radius, base.y - radius),
+            size = Size(radius * 2f, radius * 2f),
+            style = Stroke(width = stroke, cap = StrokeCap.Round),
+        )
+    }
+    drawCircle(color, radius = stroke * 0.9f, center = base)
+}
+
+private fun DrawScope.drawPicture(color: Color) {
+    val r = size.minDimension / 2f
+    val c = center
+    val stroke = r * 0.14f
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(c.x - r * 0.85f, c.y - r * 0.68f),
+        size = Size(r * 1.70f, r * 1.36f),
+        cornerRadius = CornerRadius(r * 0.18f),
+        style = Stroke(width = stroke),
+    )
+    val hills = Path().apply {
+        moveTo(c.x - r * 0.62f, c.y + r * 0.45f)
+        lineTo(c.x - r * 0.20f, c.y - r * 0.05f)
+        lineTo(c.x + r * 0.10f, c.y + r * 0.22f)
+        lineTo(c.x + r * 0.30f, c.y + r * 0.05f)
+        lineTo(c.x + r * 0.62f, c.y + r * 0.45f)
+        close()
+    }
+    drawPath(hills, color)
+    drawCircle(color, radius = r * 0.13f, center = Offset(c.x + r * 0.38f, c.y - r * 0.32f))
+}
+
+private fun DrawScope.drawTv(color: Color) {
+    val r = size.minDimension / 2f
+    val c = center
+    val stroke = r * 0.14f
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(c.x - r * 0.88f, c.y - r * 0.70f),
+        size = Size(r * 1.76f, r * 1.20f),
+        cornerRadius = CornerRadius(r * 0.16f),
+        style = Stroke(width = stroke),
+    )
+    drawLine(color, Offset(c.x - r * 0.40f, c.y + r * 0.82f), Offset(c.x + r * 0.40f, c.y + r * 0.82f), strokeWidth = stroke, cap = StrokeCap.Round)
 }
 
 private fun DrawScope.drawGrid(color: Color) {

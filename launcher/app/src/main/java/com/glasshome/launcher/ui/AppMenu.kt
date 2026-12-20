@@ -21,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -59,7 +58,7 @@ fun AppMenu(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0x73000000))
+            .background(LocalPalette.current.scrim)
             .onPreviewKeyEvent { event ->
                 val native = event.nativeKeyEvent
                 when (native.keyCode) {
@@ -83,7 +82,6 @@ fun AppMenu(
         GlassPanel(
             modifier = Modifier.width(360.dp),
             corner = 30.dp,
-            tint = Glass.MenuTint,
         ) {
             Column(
                 modifier = Modifier.padding(22.dp),

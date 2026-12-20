@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -28,30 +27,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.glasshome.launcher.data.AppArt
 import com.glasshome.launcher.wallpaper.WallpaperChoice
 import com.glasshome.launcher.wallpaper.WallpaperStore
 
 /**
- * Background picker. The glass window is hidden while it is open, so the background shows
- * full-screen above this sheet: choose a built-in background or any photo on the TV, and
- * how strongly photos are blurred. Every choice applies immediately.
+ * Background picker. The home screen steps aside while it is open, so the background shows
+ * full-screen above this sheet: choose a built-in background or any photo on the TV, and how
+ * strongly photos are blurred. Every choice applies immediately.
  */
 @Composable
 fun WallpaperPicker(store: WallpaperStore, focus: FocusRegistry, onPick: (String) -> Unit, onBlur: (Int) -> Unit) {
     val context = LocalContext.current
+    val palette = LocalPalette.current
     val selected by store.selected.collectAsStateWithLifecycle()
     val blur by store.blur.collectAsStateWithLifecycle()
 
@@ -74,48 +67,40 @@ fun WallpaperPicker(store: WallpaperStore, focus: FocusRegistry, onPick: (String
     }
 
     Box(Modifier.fillMaxSize()) {
-        GlassText(
-            text = "Background  \u00B7  press Back when done",
-            size = 13.sp,
-            color = Glass.TextSecondary,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 22.dp, end = 30.dp),
-        )
         GlassPanel(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(start = 22.dp, end = 22.dp, bottom = 16.dp)
+                .padding(start = 22.dp, end = 22.dp, bottom = 18.dp)
                 .fillMaxWidth()
-                .height(352.dp),
+                .height(360.dp),
             corner = 30.dp,
-            tint = Glass.WindowTint,
         ) {
             Column(
                 Modifier
                     .fillMaxSize()
-                    .padding(top = 18.dp),
+                    .padding(top = 22.dp),
             ) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
+                        .padding(horizontal = 30.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    GlassText("Background", 18.sp, weight = FontWeight.SemiBold)
+                    GlassText("Background", 22.sp, weight = FontWeight.Medium)
+                    GlassText("Back when done", 13.sp, color = palette.textTertiary, modifier = Modifier.padding(start = 14.dp, top = 4.dp))
                     Spacer(Modifier.weight(1f))
-                    GlassText("Blur", 13.sp, color = Glass.TextTertiary, modifier = Modifier.padding(end = 12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlassText("Blur", 14.sp, color = palette.textSecondary, modifier = Modifier.padding(end = 12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         listOf("Soft", "Medium", "Strong").forEachIndexed { level, label ->
                             ChoicePill(label, blur == level, focus["picker:blur$level"]) { onBlur(level) }
                         }
                     }
                 }
 
-                PickerLabel("Built-in")
+                PickerLabel("BUILT-IN")
                 ChoiceRow(presets, selected, store, focus, onPick)
 
-                PickerLabel("Your photos  \u00B7  Pictures, Download, DCIM")
+                PickerLabel("YOUR PHOTOS  \u00B7  PICTURES, DOWNLOAD, DCIM")
                 when {
                     choices == null -> Hint("Looking for photos...")
                     !granted -> Hint("Allow photo access when asked, to use your own pictures.")
@@ -138,21 +123,18 @@ private fun ChoiceRow(
     LazyRow(
         modifier = Modifier
             .fillMaxWidth()
-            .height(122.dp),
-        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+            .height(118.dp),
+        contentPadding = PaddingValues(start = 30.dp, end = 30.dp, top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         items(entries, key = { it.id }) { choice ->
             val thumb by produceState<Bitmap?>(null, choice.id) { value = store.thumbnail(choice) }
-            val art = remember(thumb) { thumb?.let { AppArt(it, isBanner = true) } }
-            GlassTile(
-                label = choice.name,
+            ThumbTile(
+                thumb = thumb,
+                name = choice.name,
+                selected = choice.id == selected,
                 focusRequester = focus[pickerKey(choice.id)],
                 onClick = { onPick(choice.id) },
-                onLongClick = null,
-                art = art,
-                alwaysShowLabel = true,
-                badge = choice.id == selected,
             )
         }
     }
@@ -160,67 +142,41 @@ private fun ChoiceRow(
 
 @Composable
 private fun PickerLabel(text: String) {
-    GlassText(
-        text = text,
-        size = 13.sp,
-        color = Glass.TextTertiary,
-        weight = FontWeight.SemiBold,
-        modifier = Modifier.padding(start = 26.dp, top = 14.dp, bottom = 2.dp),
-    )
+    SectionLabel(text, Modifier.padding(start = 26.dp, top = 14.dp))
 }
 
 @Composable
 private fun Hint(text: String) {
     GlassText(
         text = text,
-        size = 13.sp,
-        color = Glass.TextSecondary,
+        size = 14.sp,
+        color = LocalPalette.current.textSecondary,
         maxLines = 2,
         modifier = Modifier
-            .padding(start = 26.dp, end = 26.dp, top = 14.dp)
-            .height(108.dp),
+            .padding(start = 32.dp, end = 32.dp, top = 14.dp)
+            .height(104.dp),
     )
 }
 
-/** Small selectable pill (blur level). Selected: faint pill; focused: solid white. */
+/** Small selectable pill (blur level). */
 @Composable
-private fun ChoicePill(text: String, selected: Boolean, focusRequester: FocusRequester, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val progress by animateFocus(focused)
-    val keys = remember { SelectKeyHandler() }
-    SideEffect {
-        keys.onClick = onClick
-        keys.onLongClick = null
-    }
-    Box(
-        modifier = Modifier
-            .height(32.dp)
-            .graphicsLayer {
-                val s = 1f + 0.06f * progress
-                scaleX = s
-                scaleY = s
-            }
-            .tvSelectable(keys, focusRequester) { focused = it }
-            .drawBehind {
-                val r = size.height / 2f
-                val base = if (selected) 0.20f else 0.07f
-                drawRoundRect(Color.White.copy(alpha = base + (0.92f - base) * progress), cornerRadius = CornerRadius(r))
-                if (selected && progress < 0.99f) {
-                    drawRoundRect(
-                        Glass.Accent.copy(alpha = 0.9f * (1f - progress)),
-                        cornerRadius = CornerRadius(r),
-                        style = Stroke(1.5.dp.toPx()),
-                    )
-                }
-            }
-            .padding(horizontal = 14.dp),
+private fun ChoicePill(text: String, selected: Boolean, focusRequester: androidx.compose.ui.focus.FocusRequester, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    GlassButton(
+        focusRequester = focusRequester,
+        onClick = onClick,
+        modifier = Modifier.height(34.dp),
+        corner = 17.dp,
+        rest = if (selected) palette.rowFocused.copy(alpha = if (palette.dark) 0.25f else 0.85f) else palette.pill,
+        focusedFill = palette.pillFocused,
         contentAlignment = Alignment.Center,
-    ) {
+    ) { focused ->
         GlassText(
             text = text,
             size = 13.sp,
-            color = if (focused) Glass.Ink else Glass.TextPrimary,
-            weight = FontWeight.Medium,
+            color = if (focused) palette.onFocused else palette.text,
+            weight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 16.dp),
         )
     }
 }

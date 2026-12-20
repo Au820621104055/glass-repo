@@ -1,0 +1,57 @@
+package com.glasshome.launcher.data
+
+import android.content.Context
+import android.media.tv.TvInputInfo
+import android.media.tv.TvInputManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+
+/** A TV source: HDMI, AV or the antenna/cable tuner. */
+class TvInputItem(val id: String, val label: String, val type: Int) {
+    val isTuner: Boolean get() = type == TvInputInfo.TYPE_TUNER
+}
+
+object TvInputs {
+
+    /** Hardware inputs only (HDMI 1, HDMI 2, AV, TV), in the order the reference shows them. */
+    fun load(context: Context): List<TvInputItem> {
+        val manager = context.getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager ?: return emptyList()
+        return runCatching {
+            manager.tvInputList
+                .filter { (it.isPassthroughInput || it.type == TvInputInfo.TYPE_TUNER) && !it.isHidden(context) }
+                .map { TvInputItem(it.id, labelFor(it, context), it.type) }
+                .sortedWith(compareBy<TvInputItem>({ orderOf(it.type) }, { it.label }))
+        }.getOrDefault(emptyList())
+    }
+
+    private fun labelFor(info: TvInputInfo, context: Context): String {
+        val raw = runCatching { info.loadLabel(context).toString().trim() }.getOrDefault("")
+        val hdmi = Regex("^HDMI\\s*(\\d+)", RegexOption.IGNORE_CASE).find(raw)
+        return when {
+            hdmi != null -> "HDMI ${hdmi.groupValues[1]}"
+            raw.isNotEmpty() && info.type != TvInputInfo.TYPE_TUNER -> raw
+            info.type == TvInputInfo.TYPE_TUNER -> "TV"
+            info.type == TvInputInfo.TYPE_COMPOSITE -> "AV"
+            info.type == TvInputInfo.TYPE_COMPONENT -> "Component"
+            info.type == TvInputInfo.TYPE_VGA -> "VGA"
+            else -> raw.ifEmpty { "Input" }
+        }
+    }
+
+    private fun orderOf(type: Int) = when (type) {
+        TvInputInfo.TYPE_HDMI -> 0
+        TvInputInfo.TYPE_TUNER -> 2
+        else -> 1
+    }
+}
+
+/** "Wi-Fi", "Ethernet" or "Offline", for the network pill and the Settings sheet. */
+fun networkLabel(context: Context): String = runCatching {
+    val cm = context.getSystemService(ConnectivityManager::class.java) ?: return "Network"
+    val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return "Offline"
+    when {
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+        else -> "Online"
+    }
+}.getOrDefault("Network")

@@ -4,7 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -23,16 +25,17 @@ import kotlin.math.max
 
 /**
  * The background, prepared once:
- *  - [background]: a small, blurred and darkened image that the GPU stretches to full
- *    screen (one texture draw per frame).
- *  - [frosted]: a tiny, heavily blurred copy. Glass panels show the patch of it that sits
+ *  - [background]: a small, blurred image that the GPU stretches to full screen (one texture
+ *    draw per frame).
+ *  - [frosted]: a tiny, heavily blurred copy. Glass sheets show the patch of it that sits
  *    behind them, which looks like live blur without costing anything per frame.
  */
 class Wallpaper(val key: String, val background: Bitmap, val frosted: Bitmap)
 
-/** One entry in the background picker: a built-in preset, or a photo on the TV. */
+/** One entry in the background picker: a built-in background, or a photo on the TV. */
 class WallpaperChoice(val id: String, val name: String, val file: File?)
 
+/** Background and theme (light / dark) for the whole home screen. */
 class WallpaperStore private constructor(context: Context) {
 
     private val appContext = context.applicationContext
@@ -43,13 +46,24 @@ class WallpaperStore private constructor(context: Context) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
     }
 
+    init {
+        // First start of the light/dark version: begin with the light glass look and the
+        // Mist mountains (as in the reference). The photo stays available in the picker.
+        if (!prefs.contains(KEY_DARK)) {
+            prefs.edit().putBoolean(KEY_DARK, false).putString(KEY_CHOICE, MIST).apply()
+        }
+    }
+
     private val _current = MutableStateFlow<Wallpaper?>(null)
     val current: StateFlow<Wallpaper?> = _current.asStateFlow()
 
-    private val _selected = MutableStateFlow(prefs.getString(KEY_CHOICE, null) ?: PRESETS.first().id)
+    private val _dark = MutableStateFlow(prefs.getBoolean(KEY_DARK, false))
+    val dark: StateFlow<Boolean> = _dark.asStateFlow()
+
+    private val _selected = MutableStateFlow(prefs.getString(KEY_CHOICE, null) ?: MIST)
     val selected: StateFlow<String> = _selected.asStateFlow()
 
-    /** 0 = soft, 1 = medium, 2 = strong (photos only; presets are already soft). */
+    /** 0 = soft, 1 = medium, 2 = strong (photos only; built-in backgrounds are already soft). */
     private val _blur = MutableStateFlow(prefs.getInt(KEY_BLUR, 1).coerceIn(0, 2))
     val blur: StateFlow<Int> = _blur.asStateFlow()
 
@@ -87,11 +101,28 @@ class WallpaperStore private constructor(context: Context) {
         }
     }
 
-    /** Built-in presets first, then photos found on the TV (newest first). */
+    /** Switches light/dark. The theme's own mountains follow along if they were showing. */
+    suspend fun setDark(dark: Boolean): Unit = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            prefs.edit().putBoolean(KEY_DARK, dark).apply()
+            _dark.value = dark
+            val id = _selected.value
+            if (dark && id == MIST) setChoiceLocked(NIGHT)
+            if (!dark && (id == NIGHT || id == MIDNIGHT)) setChoiceLocked(MIST)
+            ensureBuiltLocked()
+        }
+    }
+
+    /** Built-in backgrounds first, then photos found on the TV (newest first). */
     suspend fun choices(): List<WallpaperChoice> = withContext(Dispatchers.IO) {
         PRESETS.map { WallpaperChoice(it.id, it.name, null) } +
             photos().map { WallpaperChoice(PHOTO_PREFIX + it.absolutePath, prettyName(it), it) }
     }
+
+    /** Display name of a choice, for the Settings sheet. */
+    fun nameOf(id: String): String =
+        if (id.startsWith(PHOTO_PREFIX)) prettyName(File(id.removePrefix(PHOTO_PREFIX)))
+        else PRESETS.firstOrNull { it.id == id }?.name ?: "Background"
 
     /** Small preview for the picker (cached). */
     suspend fun thumbnail(choice: WallpaperChoice): Bitmap? = withContext(Dispatchers.IO) {
@@ -101,7 +132,7 @@ class WallpaperStore private constructor(context: Context) {
             val bitmap = if (file != null) {
                 decodeCropped(file, THUMB_W, THUMB_H)
             } else {
-                PRESETS.firstOrNull { it.id == choice.id }?.let { renderPreset(it, THUMB_W, THUMB_H, blurRadius = 2) }
+                PRESETS.firstOrNull { it.id == choice.id }?.let { renderPreset(it, THUMB_W, THUMB_H, blurRadius = 1) }
             }
             bitmap?.also {
                 it.prepareToDraw()
@@ -121,12 +152,13 @@ class WallpaperStore private constructor(context: Context) {
         var id = _selected.value
         var photo = photoFile(id)
         if (id.startsWith(PHOTO_PREFIX) && photo == null) {
-            // The photo was deleted (or can't be read): fall back to the default preset.
-            id = PRESETS.first().id
+            // The photo was deleted (or can't be read): fall back to the theme's mountains.
+            id = if (_dark.value) NIGHT else MIST
             photo = null
             setChoiceLocked(id)
         }
-        val key = if (photo != null) "$id|${stampOf(photo)}|blur${_blur.value}" else id
+        val theme = if (_dark.value) "dark" else "light"
+        val key = if (photo != null) "$id|${stampOf(photo)}|blur${_blur.value}|$theme" else "$id|$theme"
         if (_current.value?.key != key) _current.value = build(key, id, photo)
     }
 
@@ -136,7 +168,7 @@ class WallpaperStore private constructor(context: Context) {
             // Unreadable photo: show a preset, but keep the key so it isn't retried every time.
         }
         val preset = PRESETS.firstOrNull { it.id == id } ?: PRESETS.first()
-        val background = renderPreset(preset, PRESET_W, PRESET_H, blurRadius = 6)
+        val background = renderPreset(preset, PRESET_W, PRESET_H, blurRadius = 3)
         return Wallpaper(key, background, frost(background))
     }
 
@@ -152,7 +184,7 @@ class WallpaperStore private constructor(context: Context) {
         val photo = decodeCropped(file, PHOTO_W, PHOTO_H) ?: return null
         val background = StackBlur.blur(photo, BLUR_RADII[_blur.value])
         photo.recycle()
-        shade(background, PHOTO_DIM)
+        if (_dark.value) darken(background, PHOTO_DIM) else lighten(background, PHOTO_WASH)
         val frosted = frost(background)
         runCatching {
             save(background, cachedBackground)
@@ -234,33 +266,91 @@ class WallpaperStore private constructor(context: Context) {
         FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    // ---- Presets ------------------------------------------------------------------------
+    // ---- Built-in backgrounds -----------------------------------------------------------
 
     private fun renderPreset(preset: Preset, width: Int, height: Int, blurRadius: Int): Bitmap {
         val raw = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(raw)
-        canvas.drawColor(preset.base)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-        for (blob in preset.blobs) {
-            val cx = blob.x * width
-            val cy = blob.y * height
-            val radius = blob.radius * width
-            paint.shader = RadialGradient(
-                cx, cy, radius,
-                intArrayOf(blob.color, blob.color and 0x00FFFFFF),
-                null,
-                Shader.TileMode.CLAMP,
-            )
-            canvas.drawCircle(cx, cy, radius, paint)
+        val scene = preset.mountains
+        if (scene != null) {
+            drawMountains(canvas, width.toFloat(), height.toFloat(), scene)
+        } else {
+            canvas.drawColor(preset.base)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+            for (blob in preset.blobs) {
+                val cx = blob.x * width
+                val cy = blob.y * height
+                val radius = blob.radius * width
+                paint.shader = RadialGradient(
+                    cx, cy, radius,
+                    intArrayOf(blob.color, blob.color and 0x00FFFFFF),
+                    null,
+                    Shader.TileMode.CLAMP,
+                )
+                canvas.drawCircle(cx, cy, radius, paint)
+            }
         }
         val soft = StackBlur.blur(raw, blurRadius)
         raw.recycle()
-        shade(soft, PRESET_DIM)
+        if (preset.darkScene) darken(soft, PRESET_DIM)
         return soft
     }
 
-    /** Darkens and adds a vignette, so white text stays readable on any background. */
-    private fun shade(bitmap: Bitmap, dim: Int) {
+    /** Layered mountain ridges over a soft sky, with a still lake reflecting them. */
+    private fun drawMountains(canvas: Canvas, w: Float, h: Float, scene: Mountains) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+        paint.shader = LinearGradient(0f, 0f, 0f, h * 0.78f, scene.skyTop, scene.skyBottom, Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, w, h, paint)
+
+        paint.shader = RadialGradient(
+            w * 0.60f, h * 0.30f, w * 0.38f,
+            intArrayOf(scene.glow, scene.glow and 0x00FFFFFF),
+            null,
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(w * 0.60f, h * 0.30f, w * 0.38f, paint)
+        paint.shader = null
+
+        val lakeTop = h * LAKE_TOP
+        RIDGES.forEachIndexed { i, points ->
+            paint.color = scene.ridges[i]
+            canvas.drawPath(ridgePath(points, w, h, lakeTop), paint)
+        }
+
+        // Lake, with the nearest ridges mirrored faintly in it.
+        paint.shader = LinearGradient(0f, lakeTop, 0f, h, scene.lake, scene.skyBottom, Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, lakeTop, w, h, paint)
+        paint.shader = null
+        canvas.save()
+        canvas.scale(1f, -0.6f, 0f, lakeTop)
+        for (i in RIDGES.size - 2 until RIDGES.size) {
+            paint.color = (scene.ridges[i] and 0x00FFFFFF) or 0x38000000
+            canvas.drawPath(ridgePath(RIDGES[i], w, h, lakeTop), paint)
+        }
+        canvas.restore()
+    }
+
+    /** A smooth ridge line through the given (x, y) points, filled down to [bottom]. */
+    private fun ridgePath(points: FloatArray, w: Float, h: Float, bottom: Float): Path {
+        val path = Path()
+        path.moveTo(0f, bottom)
+        path.lineTo(points[0] * w, points[1] * h)
+        var i = 2
+        while (i < points.size) {
+            val px = points[i - 2] * w
+            val py = points[i - 1] * h
+            val x = points[i] * w
+            val y = points[i + 1] * h
+            path.quadTo(px, py, (px + x) / 2f, (py + y) / 2f)
+            i += 2
+        }
+        path.lineTo(points[points.size - 2] * w, points[points.size - 1] * h)
+        path.lineTo(w, bottom)
+        path.close()
+        return path
+    }
+
+    private fun darken(bitmap: Bitmap, dim: Int) {
         val canvas = Canvas(bitmap)
         val w = bitmap.width.toFloat()
         val h = bitmap.height.toFloat()
@@ -276,6 +366,11 @@ class WallpaperStore private constructor(context: Context) {
         canvas.drawRect(0f, 0f, w, h, vignette)
     }
 
+    /** Milky white wash, so navy text stays readable over photos in the light theme. */
+    private fun lighten(bitmap: Bitmap, wash: Int) {
+        Canvas(bitmap).drawColor((wash shl 24) or 0x00F2F4FB)
+    }
+
     private fun frost(background: Bitmap): Bitmap {
         val small = Bitmap.createScaledBitmap(background, FROST_W, FROST_H, true)
         val frosted = StackBlur.blur(small, 10)
@@ -284,14 +379,32 @@ class WallpaperStore private constructor(context: Context) {
     }
 
     private class Blob(val color: Int, val x: Float, val y: Float, val radius: Float)
-    private class Preset(val id: String, val name: String, val base: Int, val blobs: List<Blob>)
+    private class Mountains(
+        val skyTop: Int,
+        val skyBottom: Int,
+        val glow: Int,
+        val ridges: IntArray,
+        val lake: Int,
+    )
+    private class Preset(
+        val id: String,
+        val name: String,
+        val base: Int = 0,
+        val blobs: List<Blob> = emptyList(),
+        val mountains: Mountains? = null,
+        val darkScene: Boolean = true,
+    )
 
     companion object {
-        private const val KEY_CHOICE = "background_choice"
-        private const val KEY_BLUR = "background_blur"
+        private const val KEY_CHOICE = "bg_choice"
+        private const val KEY_DARK = "bg_dark_theme"
+        private const val KEY_BLUR = "bg_blur"
         private const val KEY_SEEN_PUSHED = "background_seen_pushed"
-        private const val KEY_CACHED_STAMP = "background_cached_key"
+        private const val KEY_CACHED_STAMP = "bg_cached_key"
         const val PHOTO_PREFIX = "photo:"
+        private const val MIST = "mist"
+        private const val NIGHT = "night"
+        private const val MIDNIGHT = "midnight"
         private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
         private const val MAX_PHOTOS = 40
 
@@ -306,13 +419,46 @@ class WallpaperStore private constructor(context: Context) {
         private const val THUMB_H = 135
         private const val THUMB_CACHE_BYTES = 4 * 1024 * 1024
         private val BLUR_RADII = intArrayOf(3, 7, 14) // soft, medium, strong (at 640 px wide)
-        private const val PRESET_DIM = 0x2E // alpha of the black wash
+        private const val PRESET_DIM = 0x2E // alpha of the black wash (dark scenes)
         private const val PHOTO_DIM = 0x59
+        private const val PHOTO_WASH = 0x47 // alpha of the white wash (light theme photos)
+        private const val LAKE_TOP = 0.80f
+
+        // Ridge lines, back to front: x, y pairs as fractions of the width / height.
+        private val RIDGES = listOf(
+            floatArrayOf(0f, 0.58f, 0.12f, 0.50f, 0.25f, 0.55f, 0.40f, 0.42f, 0.55f, 0.24f, 0.68f, 0.40f, 0.80f, 0.35f, 0.92f, 0.46f, 1f, 0.44f),
+            floatArrayOf(0f, 0.63f, 0.10f, 0.57f, 0.22f, 0.61f, 0.35f, 0.53f, 0.48f, 0.61f, 0.62f, 0.55f, 0.78f, 0.59f, 0.90f, 0.53f, 1f, 0.57f),
+            floatArrayOf(0f, 0.70f, 0.15f, 0.65f, 0.30f, 0.69f, 0.45f, 0.64f, 0.60f, 0.70f, 0.75f, 0.66f, 0.90f, 0.71f, 1f, 0.68f),
+            floatArrayOf(0f, 0.77f, 0.20f, 0.73f, 0.40f, 0.76f, 0.60f, 0.72f, 0.80f, 0.75f, 1f, 0.73f),
+        )
 
         private val PRESETS = listOf(
-            // Near-black with faint cool and warm light: the default, for the dark glass theme.
+            // Soft lavender mountains and a still lake: the light theme's default (as in the reference).
             Preset(
-                "midnight", "Midnight", 0xFF07080A.toInt(), listOf(
+                MIST, "Mist",
+                mountains = Mountains(
+                    skyTop = 0xFFF2F4FC.toInt(),
+                    skyBottom = 0xFFD3DAF3.toInt(),
+                    glow = 0xB3FFFFFF.toInt(),
+                    ridges = intArrayOf(0xFFCAD1F0.toInt(), 0xFFB8C2E9.toInt(), 0xFFA7B3E1.toInt(), 0xFF96A4D7.toInt()),
+                    lake = 0xFFDCE1F6.toInt(),
+                ),
+                darkScene = false,
+            ),
+            // The same mountains at night: the dark theme's default.
+            Preset(
+                NIGHT, "Night",
+                mountains = Mountains(
+                    skyTop = 0xFF06080F.toInt(),
+                    skyBottom = 0xFF18203F.toInt(),
+                    glow = 0x405A6FB0,
+                    ridges = intArrayOf(0xFF1F2747.toInt(), 0xFF19203D.toInt(), 0xFF141A33.toInt(), 0xFF0F1428.toInt()),
+                    lake = 0xFF121833.toInt(),
+                ),
+            ),
+            // Near-black with faint cool and warm light.
+            Preset(
+                MIDNIGHT, "Midnight", 0xFF07080A.toInt(), listOf(
                     Blob(0x662A3446.toInt(), 0.18f, 0.18f, 0.55f),
                     Blob(0x4D4A3424.toInt(), 0.86f, 0.86f, 0.45f),
                     Blob(0x40303A52.toInt(), 0.82f, 0.10f, 0.40f),

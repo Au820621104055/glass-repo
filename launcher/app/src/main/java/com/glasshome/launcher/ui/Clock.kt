@@ -50,29 +50,30 @@ fun rememberClockText(now: Long): ClockText {
         val is24h = DateFormat.is24HourFormat(context)
         ClockText(
             time = SimpleDateFormat(if (is24h) "HH:mm" else "h:mm", locale).format(date),
-            amPm = if (is24h) null else SimpleDateFormat("a", locale).format(date).lowercase(locale),
-            date = SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale).format(date),
+            amPm = if (is24h) null else SimpleDateFormat("a", locale).format(date).uppercase(locale),
+            date = SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).format(date),
         )
     }
 }
 
-/** Time and date for the top of the sidebar (where the reference design has its logo). */
+/** Big clock and date, top-left (as in the reference). */
 @Composable
-fun CompactClock(now: Long, modifier: Modifier = Modifier) {
+fun BigClock(now: Long, modifier: Modifier = Modifier) {
     val text = rememberClockText(now)
+    val palette = LocalPalette.current
     Column(modifier) {
         Row(verticalAlignment = Alignment.Bottom) {
-            GlassText(text = text.time, size = 36.sp, weight = FontWeight.Light)
+            GlassText(text = text.time, size = 76.sp, weight = FontWeight.Light)
             if (text.amPm != null) {
                 GlassText(
                     text = text.amPm,
-                    size = 14.sp,
-                    color = Glass.TextSecondary,
-                    modifier = Modifier.padding(start = 5.dp, bottom = 7.dp),
+                    size = 24.sp,
+                    color = palette.textSecondary,
+                    modifier = Modifier.padding(start = 8.dp, bottom = 14.dp),
                 )
             }
         }
-        GlassText(text = text.date, size = 13.sp, color = Glass.TextSecondary)
+        GlassText(text = text.date, size = 22.sp, color = palette.text, modifier = Modifier.padding(start = 2.dp))
     }
 }
 

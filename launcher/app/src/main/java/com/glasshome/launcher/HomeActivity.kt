@@ -6,6 +6,7 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.tv.TvContract
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -18,6 +19,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.glasshome.launcher.data.AppEntry
 import com.glasshome.launcher.data.AppRepository
+import com.glasshome.launcher.data.TvInputItem
 import com.glasshome.launcher.ui.GlassHomeRoot
 import com.glasshome.launcher.ui.HomeActions
 import com.glasshome.launcher.wallpaper.WallpaperStore
@@ -120,6 +122,66 @@ class HomeActivity : ComponentActivity(), HomeActions {
         } else {
             Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_SHORT).show()
         }
+    }
+
+    /**
+     * Switches straight to an input (HDMI 1, AV, TV...): the standard TV-input link, which
+     * TCL's TV app opens on that source. Falls back to the input list.
+     */
+    override fun openInput(input: TvInputItem) {
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(TvContract.buildChannelUriForPassthroughInput(input.id), TvContract.Channels.CONTENT_ITEM_TYPE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (!tryStart(intent)) openInputs()
+    }
+
+    override fun openNetwork() {
+        openFirst(
+            Intent(Settings.ACTION_WIFI_SETTINGS),
+            Intent("com.tcl.settings.action.NETWORKSETTINGS"),
+            Intent(Settings.ACTION_SETTINGS),
+        )
+    }
+
+    /** TCL keeps picture and sound-mode controls in its own Settings app. */
+    override fun openPicture() {
+        openFirst(
+            Intent().setClassName("com.tcl.settings", "com.tcl.settings.MainActivity"),
+            Intent(Settings.ACTION_SETTINGS),
+        )
+    }
+
+    override fun openSoundMode() = openPicture()
+
+    override fun openSound() {
+        openFirst(Intent(Settings.ACTION_SOUND_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+    }
+
+    override fun openBluetooth() {
+        openFirst(
+            Intent("com.tcl.settings.action.BT_PAIR"),
+            Intent().setClassName("com.android.tv.settings", "com.android.tv.settings.accessories.AddAccessoryActivity"),
+            Intent(Settings.ACTION_SETTINGS),
+        )
+    }
+
+    override fun openAppsSettings() {
+        openFirst(
+            Intent().setClassName("com.android.tv.settings", "com.android.tv.settings.device.apps.AppsActivity"),
+            Intent(Settings.ACTION_SETTINGS),
+        )
+    }
+
+    override fun openDateTime() {
+        openFirst(Intent(Settings.ACTION_DATE_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+    }
+
+    /** Starts the first intent that works. */
+    private fun openFirst(vararg intents: Intent) {
+        for (intent in intents) {
+            if (tryStart(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) return
+        }
+        Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_SHORT).show()
     }
 
     /** HDMI / antenna source list. Prefers the TV app over the stock launcher's own panel. */

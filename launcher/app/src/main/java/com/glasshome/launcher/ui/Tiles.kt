@@ -1,17 +1,17 @@
 package com.glasshome.launcher.ui
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -30,10 +30,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -41,27 +41,30 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import com.glasshome.launcher.data.AppArt
 import com.glasshome.launcher.data.AppEntry
+import com.glasshome.launcher.data.TvInputItem
 
 /**
- * A 16:9 glass card. On focus it grows about 10%, its border brightens and a soft shadow
- * lifts it off the window. The animation only changes layer properties and redraws this
- * one card: no recomposition and no layout pass while it runs.
+ * The one glass control everything is built from. On focus it lifts slightly, the glass
+ * brightens, the edge turns solid and a soft glow appears around it (cyan in the light theme,
+ * white in the dark one). The animation only redraws this control: no layout pass, and no
+ * recomposition while it runs.
  */
 @Composable
-fun GlassTile(
-    label: String,
-    focusRequester: FocusRequester,
+fun GlassButton(
+    focusRequester: FocusRequester?,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    art: AppArt? = null,
-    alwaysShowLabel: Boolean = false,
-    badge: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    corner: Dp = 18.dp,
+    focusScale: Float = 1.06f,
+    rest: Color = LocalPalette.current.tile,
+    focusedFill: Color = LocalPalette.current.tileFocused,
     onFocusChange: (Boolean) -> Unit = {},
-    content: @Composable BoxScope.() -> Unit = {},
+    contentAlignment: Alignment = Alignment.TopStart,
+    content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
+    val palette = LocalPalette.current
     var focused by remember { mutableStateOf(false) }
     val progress by animateFocus(focused)
     val keys = remember { SelectKeyHandler() }
@@ -69,311 +72,254 @@ fun GlassTile(
         keys.onClick = onClick
         keys.onLongClick = onLongClick
     }
-    val bannerPainter = remember { RoundedBitmapPainter() }
-
-    Column(
-        modifier = modifier.zIndex(if (focused) 1f else 0f),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(Glass.CardWidth, Glass.CardHeight)
-                .graphicsLayer {
-                    val s = 1f + (Glass.FocusScale - 1f) * progress
-                    scaleX = s
-                    scaleY = s
-                }
-                .tvSelectable(keys, focusRequester) {
-                    focused = it
-                    onFocusChange(it)
-                }
-                .drawWithCache {
-                    val r = Glass.CardCorner.toPx()
-                    val stroke = 1.2.dp.toPx()
-                    val shadowCenter = Offset(size.width / 2f, size.height * 0.70f)
-                    val shadowRadius = size.width * 0.58f
-                    val shadow = Brush.radialGradient(
-                        colors = listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent),
-                        center = shadowCenter,
-                        radius = shadowRadius,
-                    )
-                    val sheen = Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = 0.18f),
-                        0.45f to Color.Transparent,
-                    )
-                    val borderIdle = Brush.linearGradient(
-                        0f to Color.White.copy(alpha = 0.28f),
-                        1f to Color.White.copy(alpha = 0.05f),
-                        start = Offset.Zero,
-                        end = Offset(size.width, size.height),
-                    )
-                    val borderFocused = Brush.linearGradient(
-                        0f to Color.White,
-                        1f to Color.White.copy(alpha = 0.55f),
-                        start = Offset.Zero,
-                        end = Offset(size.width, size.height),
-                    )
-                    val badgeRadius = 3.dp.toPx()
-                    val badgeCenter = Offset(size.width - 10.dp.toPx(), 10.dp.toPx())
-
-                    onDrawWithContent {
-                        val p = progress
-                        if (p > 0.01f) {
-                            // Elliptical shadow: a radial gradient squashed vertically.
-                            scale(scaleX = 1f, scaleY = (size.height / size.width) * 1.5f, pivot = shadowCenter) {
-                                drawCircle(shadow, radius = shadowRadius, center = shadowCenter, alpha = p)
-                            }
-                        }
-                        val a = art
-                        if (a != null && a.isBanner) {
-                            bannerPainter.draw(this, a.bitmap, r)
-                        } else {
-                            drawRoundRect(Color.White.copy(alpha = 0.09f + 0.12f * p), cornerRadius = CornerRadius(r))
-                        }
-                        drawContent()
-                        drawRoundRect(sheen, cornerRadius = CornerRadius(r), alpha = 0.5f + 0.5f * p)
-                        drawBorder(borderIdle, stroke, r, alpha = 1f - p)
-                        drawBorder(borderFocused, stroke, r, alpha = p)
-                        if (badge) drawCircle(Glass.Accent, radius = badgeRadius, center = badgeCenter)
-                    }
-                },
-            contentAlignment = Alignment.Center,
-            content = content,
-        )
-        GlassText(
-            text = label,
-            size = 13.sp,
-            weight = FontWeight.Medium,
-            align = TextAlign.Center,
-            modifier = Modifier
-                .padding(top = 12.dp)
-                .width(Glass.CardWidth + 24.dp)
-                .graphicsLayer { alpha = if (alwaysShowLabel) 0.72f + 0.28f * progress else progress },
-        )
-    }
-}
-
-internal fun DrawScope.drawBorder(brush: Brush, stroke: Float, radius: Float, alpha: Float) {
-    if (alpha <= 0.01f) return
-    drawRoundRect(
-        brush = brush,
-        topLeft = Offset(stroke / 2f, stroke / 2f),
-        size = Size(size.width - stroke, size.height - stroke),
-        cornerRadius = CornerRadius(radius - stroke / 2f),
-        style = Stroke(stroke),
-        alpha = alpha,
-    )
-}
-
-/** An app card: its TV banner, or for phone-style apps, its icon and name on glass. */
-@Composable
-fun AppTile(
-    app: AppEntry,
-    focusRequester: FocusRequester,
-    onClick: () -> Unit,
-    onMenu: () -> Unit,
-    alwaysShowLabel: Boolean = false,
-    pinnedBadge: Boolean = false,
-    onFocused: () -> Unit = {},
-) {
-    val art = rememberAppArt(app)
-    GlassTile(
-        label = app.label,
-        focusRequester = focusRequester,
-        onClick = onClick,
-        onLongClick = onMenu,
-        art = art,
-        alwaysShowLabel = alwaysShowLabel,
-        badge = pinnedBadge,
-        onFocusChange = { if (it) onFocused() },
-    ) {
-        if (art == null || !art.isBanner) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                if (art != null) {
-                    Image(
-                        bitmap = art.image,
-                        contentDescription = null,
-                        modifier = Modifier.size(36.dp),
-                        filterQuality = FilterQuality.Low,
-                    )
-                }
-                GlassText(
-                    text = app.label,
-                    size = 11.sp,
-                    color = Glass.TextSecondary,
-                    align = TextAlign.Center,
-                    modifier = Modifier.padding(top = 5.dp, start = 8.dp, end = 8.dp),
-                )
-            }
-        }
-    }
-}
-
-/** The app's banner (or icon) rendered once at the given size, from the shared cache. */
-@Composable
-fun rememberAppArt(app: AppEntry, width: Dp = Glass.CardWidth, height: Dp = Glass.CardHeight): AppArt? {
-    val cache = LocalArtCache.current
-    val density = LocalDensity.current
-    val w = with(density) { width.roundToPx() }
-    val h = with(density) { height.roundToPx() }
-    val art by produceState(cache.peek(app, w, h), app.packageName, app.stamp, w, h) {
-        value = cache.peek(app, w, h) ?: cache.load(app, w, h)
-    }
-    return art
-}
-
-/** Sidebar menu row. Selected: a faint pill. Focused: solid white, as in tvOS / visionOS. */
-@Composable
-fun NavItem(glyph: Glyph, text: String, selected: Boolean, focusRequester: FocusRequester, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val progress by animateFocus(focused)
-    val keys = remember { SelectKeyHandler() }
-    SideEffect {
-        keys.onClick = onClick
-        keys.onLongClick = null
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(36.dp)
-            .graphicsLayer {
-                val s = 1f + 0.03f * progress
-                scaleX = s
-                scaleY = s
-            }
-            .tvSelectable(keys, focusRequester) { focused = it }
-            .drawBehind {
-                val base = if (selected) 0.11f else 0f
-                drawRoundRect(
-                    Color.White.copy(alpha = base + (0.92f - base) * progress),
-                    cornerRadius = CornerRadius(10.dp.toPx()),
-                )
-            }
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        val fg = when {
-            focused -> Glass.Ink
-            selected -> Glass.TextPrimary
-            else -> Glass.TextSecondary
-        }
-        GlyphIcon(glyph, fg, Modifier.size(16.dp))
-        GlassText(text, 14.sp, color = fg, weight = if (selected || focused) FontWeight.Medium else FontWeight.Normal)
-    }
-}
-
-/** "Search" field at the top of the sidebar: opens Google voice search. */
-@Composable
-fun SearchField(focusRequester: FocusRequester, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val progress by animateFocus(focused)
-    val keys = remember { SelectKeyHandler() }
-    SideEffect {
-        keys.onClick = onClick
-        keys.onLongClick = null
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(38.dp)
-            .graphicsLayer {
-                val s = 1f + 0.03f * progress
-                scaleX = s
-                scaleY = s
-            }
-            .tvSelectable(keys, focusRequester) { focused = it }
-            .drawBehind {
-                val r = size.height / 2f
-                drawRoundRect(Color.White.copy(alpha = 0.07f + 0.85f * progress), cornerRadius = CornerRadius(r))
-                drawRoundRect(
-                    Color.White.copy(alpha = 0.14f * (1f - progress)),
-                    cornerRadius = CornerRadius(r),
-                    style = Stroke(1.dp.toPx()),
-                )
-            }
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val fg = if (focused) Glass.Ink else Glass.TextSecondary
-        GlyphIcon(Glyph.Search, fg, Modifier.size(15.dp))
-        GlassText("Search...", 14.sp, color = if (focused) Glass.Ink else Glass.TextTertiary, modifier = Modifier.padding(start = 10.dp))
-        Spacer(Modifier.weight(1f))
-        GlyphIcon(Glyph.Mic, fg, Modifier.size(15.dp))
-    }
-}
-
-/** Round control (Continue bar). The primary one is solid white, like a Play button. */
-@Composable
-fun RoundButton(glyph: Glyph, focusRequester: FocusRequester, primary: Boolean, diameter: Dp, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val progress by animateFocus(focused)
-    val keys = remember { SelectKeyHandler() }
-    SideEffect {
-        keys.onClick = onClick
-        keys.onLongClick = null
-    }
     Box(
-        modifier = Modifier
-            .size(diameter)
+        modifier = modifier
+            .zIndex(if (focused) 1f else 0f)
             .graphicsLayer {
-                val s = 1f + 0.12f * progress
+                val s = 1f + (focusScale - 1f) * progress
                 scaleX = s
                 scaleY = s
             }
-            .tvSelectable(keys, focusRequester) { focused = it }
-            .drawBehind {
-                val fill = if (primary) 0.95f else 0.10f + 0.82f * progress
-                drawCircle(Color.White.copy(alpha = fill))
-                if (primary && progress > 0.01f) {
-                    drawCircle(
-                        Color.White.copy(alpha = 0.45f * progress),
-                        radius = size.minDimension / 2f + 3.dp.toPx(),
-                        style = Stroke(2.dp.toPx()),
+            .tvSelectable(keys, focusRequester) {
+                focused = it
+                onFocusChange(it)
+            }
+            .drawWithCache {
+                val r = corner.toPx()
+                val stroke = 1.2.dp.toPx()
+                val rings = floatArrayOf(2.5.dp.toPx(), 5.5.dp.toPx(), 10.dp.toPx())
+                val ringAlpha = floatArrayOf(0.60f, 0.22f, 0.08f)
+                val sheen = Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = if (palette.dark) 0.10f else 0.40f),
+                    0.5f to Color.Transparent,
+                )
+                onDrawBehind {
+                    val p = progress
+                    if (p > 0.01f) {
+                        for (i in rings.indices) {
+                            val s = rings[i]
+                            drawRoundRect(
+                                color = palette.glow.copy(alpha = ringAlpha[i] * p),
+                                topLeft = Offset(-s / 2f, -s / 2f),
+                                size = Size(size.width + s, size.height + s),
+                                cornerRadius = CornerRadius(r + s / 2f),
+                                style = Stroke(s),
+                            )
+                        }
+                    }
+                    drawRoundRect(lerp(rest, focusedFill, p), cornerRadius = CornerRadius(r))
+                    drawRoundRect(sheen, cornerRadius = CornerRadius(r))
+                    drawRoundRect(
+                        color = lerp(palette.edge, palette.edgeFocused, p),
+                        topLeft = Offset(stroke / 2f, stroke / 2f),
+                        size = Size(size.width - stroke, size.height - stroke),
+                        cornerRadius = CornerRadius(r - stroke / 2f),
+                        style = Stroke(stroke),
                     )
                 }
             },
+        contentAlignment = contentAlignment,
+    ) {
+        content(focused)
+    }
+}
+
+/** HDMI / AV / TV tile: source icon at the top, name at the bottom. */
+@Composable
+fun InputTile(input: TvInputItem, focusRequester: FocusRequester, onClick: () -> Unit) {
+    GlassButton(
+        focusRequester = focusRequester,
+        onClick = onClick,
+        modifier = Modifier.size(150.dp, 92.dp),
+        corner = 20.dp,
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(start = 18.dp, top = 16.dp, bottom = 14.dp, end = 12.dp),
+        ) {
+            GlyphIcon(if (input.isTuner) Glyph.Tv else Glyph.Input, LocalPalette.current.text, Modifier.size(22.dp))
+            Spacer(Modifier.weight(1f))
+            GlassText(input.label, 20.sp, weight = FontWeight.Medium)
+        }
+    }
+}
+
+/** App tile: the app's icon on glass, with its name below the icon. */
+@Composable
+fun AppIconTile(app: AppEntry, focusRequester: FocusRequester, onClick: () -> Unit, onMenu: () -> Unit) {
+    val icon = rememberAppIcon(app, 48.dp)
+    GlassButton(
+        focusRequester = focusRequester,
+        onClick = onClick,
+        onLongClick = onMenu,
+        modifier = Modifier.size(132.dp, 108.dp),
+        corner = 20.dp,
         contentAlignment = Alignment.Center,
     ) {
-        GlyphIcon(glyph, if (primary || focused) Glass.Ink else Glass.TextPrimary, Modifier.size(diameter * 0.40f))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                if (icon != null) {
+                    val image = remember(icon) { icon.asImageBitmap() }
+                    Image(image, contentDescription = null, modifier = Modifier.size(48.dp), filterQuality = FilterQuality.Low)
+                }
+            }
+            GlassText(
+                text = app.label,
+                size = 13.sp,
+                weight = FontWeight.Medium,
+                align = TextAlign.Center,
+                modifier = Modifier.padding(top = 8.dp, start = 8.dp, end = 8.dp),
+            )
+        }
+    }
+}
+
+/** Last tile of the Apps row. */
+@Composable
+fun AllAppsTile(focusRequester: FocusRequester, onClick: () -> Unit) {
+    GlassButton(
+        focusRequester = focusRequester,
+        onClick = onClick,
+        modifier = Modifier.size(132.dp, 108.dp),
+        corner = 20.dp,
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            GlyphIcon(Glyph.Grid, LocalPalette.current.text, Modifier.size(30.dp))
+            GlassText("All apps", 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 14.dp))
+        }
+    }
+}
+
+/** Rounded pill in the top bar, e.g. "Wi-Fi" or "Picture". Turns solid when focused. */
+@Composable
+fun PillButton(glyph: Glyph, text: String, focusRequester: FocusRequester, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    GlassButton(
+        focusRequester = focusRequester,
+        onClick = onClick,
+        modifier = Modifier.height(42.dp),
+        corner = 21.dp,
+        focusScale = 1.06f,
+        rest = palette.pill,
+        focusedFill = palette.pillFocused,
+        contentAlignment = Alignment.Center,
+    ) { focused ->
+        val fg = if (focused) palette.onFocused else palette.text
+        Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            GlyphIcon(glyph, fg, Modifier.size(17.dp))
+            GlassText(text, 15.sp, color = fg, weight = FontWeight.Medium, modifier = Modifier.padding(start = 9.dp))
+        }
+    }
+}
+
+/** Round icon-only button in the top bar (voice search, settings). */
+@Composable
+fun CircleButton(glyph: Glyph, focusRequester: FocusRequester, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    GlassButton(
+        focusRequester = focusRequester,
+        onClick = onClick,
+        modifier = Modifier.size(42.dp),
+        corner = 21.dp,
+        focusScale = 1.08f,
+        rest = palette.pill,
+        focusedFill = palette.pillFocused,
+        contentAlignment = Alignment.Center,
+    ) { focused ->
+        GlyphIcon(glyph, if (focused) palette.onFocused else palette.text, Modifier.size(18.dp))
+    }
+}
+
+/** One row of the Settings sheet: name on the left, current value on the right. */
+@Composable
+fun SettingsRow(label: String, value: String?, focusRequester: FocusRequester, onFocused: () -> Unit, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    GlassButton(
+        focusRequester = focusRequester,
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp),
+        corner = 18.dp,
+        focusScale = 1.02f,
+        rest = palette.row,
+        focusedFill = palette.rowFocused,
+        onFocusChange = { if (it) onFocused() },
+        contentAlignment = Alignment.CenterStart,
+    ) { focused ->
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlassText(label, 17.sp, color = if (focused) palette.onFocused else palette.text)
+            Spacer(Modifier.weight(1f))
+            if (value != null) {
+                GlassText(value, 15.sp, color = if (focused) palette.onFocused.copy(alpha = 0.7f) else palette.textSecondary)
+            }
+        }
     }
 }
 
 /** Full-width button in the options menu. */
 @Composable
 fun MenuButton(text: String, focusRequester: FocusRequester, onFocused: () -> Unit, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val progress by animateFocus(focused)
-    val keys = remember { SelectKeyHandler() }
-    SideEffect {
-        keys.onClick = onClick
-        keys.onLongClick = null
+    SettingsRow(text, null, focusRequester, onFocused, onClick)
+}
+
+/** Background thumbnail in the picker. A gold dot marks the current background. */
+@Composable
+fun ThumbTile(thumb: Bitmap?, name: String, selected: Boolean, focusRequester: FocusRequester, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    val painter = remember { RoundedBitmapPainter() }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        GlassButton(
+            focusRequester = focusRequester,
+            onClick = onClick,
+            modifier = Modifier.size(144.dp, 81.dp),
+            corner = 14.dp,
+            focusScale = 1.08f,
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        val r = 14.dp.toPx()
+                        if (thumb != null) painter.draw(this, thumb, r)
+                        if (selected) {
+                            drawCircle(palette.accent, radius = 4.dp.toPx(), center = Offset(size.width - 12.dp.toPx(), 12.dp.toPx()))
+                            drawCircle(Color.White, radius = 4.dp.toPx(), center = Offset(size.width - 12.dp.toPx(), 12.dp.toPx()), style = Stroke(1.dp.toPx()))
+                        }
+                    },
+            )
+        }
+        GlassText(name, 12.sp, color = palette.textSecondary, modifier = Modifier.padding(top = 9.dp))
     }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(46.dp)
-            .graphicsLayer {
-                val s = 1f + 0.03f * progress
-                scaleX = s
-                scaleY = s
-            }
-            .tvSelectable(keys, focusRequester) {
-                focused = it
-                if (it) onFocused()
-            }
-            .drawBehind {
-                drawRoundRect(
-                    Color.White.copy(alpha = 0.08f + 0.84f * progress),
-                    cornerRadius = CornerRadius(13.dp.toPx()),
-                )
-            }
-            .padding(horizontal = 18.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        GlassText(text, 15.sp, color = if (focused) Glass.Ink else Glass.TextPrimary, weight = FontWeight.Medium)
+}
+
+/** The app's launcher icon, rendered once at [size] and cached. */
+@Composable
+fun rememberAppIcon(app: AppEntry, size: Dp): Bitmap? {
+    val cache = LocalArtCache.current
+    val px = with(LocalDensity.current) { size.roundToPx() }
+    val icon by produceState(cache.peekIcon(app, px), app.packageName, app.stamp, px) {
+        value = cache.peekIcon(app, px) ?: cache.loadIcon(app, px)
     }
+    return icon
+}
+
+/** Section label above a row: small capitals, as in the reference ("INPUTS", "APPS"). */
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    GlassText(
+        text = text,
+        size = 13.sp,
+        color = LocalPalette.current.textSecondary,
+        weight = FontWeight.SemiBold,
+        letterSpacing = 2.sp,
+        modifier = modifier.padding(start = 6.dp, bottom = 4.dp),
+    )
 }

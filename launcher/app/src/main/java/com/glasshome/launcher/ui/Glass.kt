@@ -43,30 +43,9 @@ import com.glasshome.launcher.data.ArtCache
 import com.glasshome.launcher.wallpaper.Wallpaper
 import kotlin.math.max
 
-/** Design tokens. All sizes are in a 960 x 540 dp canvas that is scaled to fit any TV. */
+/** Shared constants. All sizes are in a 960 x 540 dp canvas that is scaled to fit any TV. */
 object Glass {
-    val CardWidth = 148.dp
-    val CardHeight = 83.dp // 16:9, the shape of Android TV banners
-    val CardCorner = 14.dp
-    val HeroArtWidth = 216.dp
-    val HeroArtHeight = 122.dp
-    const val FocusScale = 1.10f
     const val FocusAnimMs = 170
-
-    val TextPrimary = Color(0xF2FFFFFF)
-    val TextSecondary = Color(0xA6FFFFFF)
-    val TextTertiary = Color(0x70FFFFFF)
-    val Ink = Color(0xFF0E1116) // text on a focused (white) button
-    val Accent = Color(0xFFE9B872) // warm gold, used sparingly
-
-    // Near-black smoked glass (like the visionOS reference): the background still glows
-    // through faintly.
-    val WindowTint = Color(0xB80A0A0C)
-    val SidebarTint = Color(0x08FFFFFF)
-    val MenuTint = Color(0xE00C0C0E)
-    val Divider = Color(0x14FFFFFF)
-    val CardBase = Color(0xFF0E0E10)
-
     val Sans = FontFamily.SansSerif
 }
 
@@ -78,7 +57,7 @@ fun GlassText(
     text: String,
     size: TextUnit,
     modifier: Modifier = Modifier,
-    color: Color = Glass.TextPrimary,
+    color: Color = LocalPalette.current.text,
     weight: FontWeight = FontWeight.Normal,
     letterSpacing: TextUnit = TextUnit.Unspecified,
     align: TextAlign = TextAlign.Start,
@@ -100,34 +79,35 @@ fun GlassText(
     )
 }
 
-/** Full-screen wallpaper: one bitmap stretched by the GPU, kept in its own cached layer. */
+/** Full-screen background: one bitmap stretched by the GPU, kept in its own cached layer. */
 @Composable
-fun WallpaperBackdrop(wallpaper: Wallpaper?, frosted: Boolean, modifier: Modifier = Modifier) {
+fun WallpaperBackdrop(wallpaper: Wallpaper?, modifier: Modifier = Modifier) {
     val painter = remember { CoverPainter() }
     Box(
         modifier
             .fillMaxSize()
             .graphicsLayer { }
             .drawBehind {
-                val bitmap = wallpaper?.let { if (frosted) it.frosted else it.background } ?: return@drawBehind
+                val bitmap = wallpaper?.background ?: return@drawBehind
                 painter.draw(this, bitmap)
             },
     )
 }
 
 /**
- * Frosted glass panel. Instead of blurring live, it shows the matching patch of the
- * pre-blurred wallpaper, then adds a light tint, a top sheen and a thin gradient border.
- * The cost per frame is one textured rounded rectangle.
+ * Frosted glass sheet. Instead of blurring live, it shows the matching patch of the
+ * pre-blurred background, then a tint, a top sheen and a thin edge. The cost per frame is
+ * one textured rounded rectangle.
  */
 @Composable
 fun GlassPanel(
     modifier: Modifier = Modifier,
     corner: Dp = 28.dp,
-    tint: Color = Color(0x14FFFFFF),
+    tint: Color = LocalPalette.current.sheet,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val wallpaper = LocalWallpaper.current
+    val palette = LocalPalette.current
     val sampler = remember { FrostSampler() }
     Box(
         modifier
@@ -138,15 +118,17 @@ fun GlassPanel(
             .drawWithCache {
                 val radius = corner.toPx()
                 val stroke = 1.dp.toPx()
+                val bright = if (palette.dark) 0.30f else 0.85f
+                val dim = if (palette.dark) 0.08f else 0.40f
                 val border = Brush.linearGradient(
-                    0f to Color.White.copy(alpha = 0.30f),
-                    0.5f to Color.White.copy(alpha = 0.08f),
-                    1f to Color.White.copy(alpha = 0.16f),
+                    0f to Color.White.copy(alpha = bright),
+                    0.5f to Color.White.copy(alpha = dim),
+                    1f to Color.White.copy(alpha = (bright + dim) / 2f),
                     start = Offset.Zero,
                     end = Offset(size.width, size.height),
                 )
                 val sheen = Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = 0.07f),
+                    0f to Color.White.copy(alpha = if (palette.dark) 0.07f else 0.25f),
                     0.35f to Color.Transparent,
                 )
                 onDrawBehind {
@@ -181,7 +163,7 @@ class CoverPainter {
     }
 }
 
-/** Remembers where a panel is on screen and paints the frosted wallpaper patch behind it. */
+/** Remembers where a panel is on screen and paints the frosted background patch behind it. */
 private class FrostSampler {
     var offset by mutableStateOf(Offset.Zero)
     var root by mutableStateOf(IntSize.Zero)
@@ -196,7 +178,7 @@ private class FrostSampler {
         val rh = root.height
         if (rw == 0 || rh == 0) return
         val bitmapShader = shaderFor(bitmap)
-        // Same mapping as CoverPainter uses for the full-screen wallpaper, shifted by our position.
+        // Same mapping as CoverPainter uses for the full-screen background, shifted by our position.
         val s = max(rw / bitmap.width.toFloat(), rh / bitmap.height.toFloat())
         matrix.setScale(s, s)
         matrix.postTranslate(

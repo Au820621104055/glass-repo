@@ -129,11 +129,10 @@ class FocusRegistry {
 }
 
 const val KEY_ALL_APPS = "home:__all_apps"
-const val KEY_SEARCH = "side:search"
-const val KEY_NAV_HOME = "side:home"
-const val KEY_NAV_APPS = "side:apps"
-const val KEY_NAV_INPUTS = "side:inputs"
-const val KEY_NAV_WALLPAPER = "side:wallpaper"
-const val KEY_NAV_SETTINGS = "side:settings"
+const val KEY_SEARCH = "pill:search"
+const val KEY_PILL_NETWORK = "pill:network"
+const val KEY_PILL_PICTURE = "pill:picture"
+const val KEY_PILL_SETTINGS = "pill:settings"
+fun inputKey(id: String) = "input:$id"
 fun homeKey(packageName: String) = "home:$packageName"
 fun gridKey(packageName: String) = "grid:$packageName"
