@@ -18,6 +18,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.glasshome.launcher.clean.Cleaner
 import com.glasshome.launcher.data.AppEntry
 import com.glasshome.launcher.data.AppRepository
 import com.glasshome.launcher.data.TvInputItem
@@ -43,6 +44,13 @@ class HomeActivity : ComponentActivity(), HomeActions {
         }
     }
 
+    /** The screensaver ended: let Clean up free what it left behind. */
+    private val screensaverReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            Cleaner.onScreensaverStopped(context)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         repository = AppRepository.get(this)
@@ -61,6 +69,13 @@ class HomeActivity : ComponentActivity(), HomeActions {
             addDataScheme("package")
         }
         ContextCompat.registerReceiver(this, packageReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        // Sent by the system only (protected broadcast).
+        ContextCompat.registerReceiver(
+            this,
+            screensaverReceiver,
+            IntentFilter(Intent.ACTION_DREAMING_STOPPED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
 
         setContent {
             GlassHomeRoot(
@@ -98,16 +113,18 @@ class HomeActivity : ComponentActivity(), HomeActions {
         }
     }
 
-    @Suppress("DEPRECATION") // TRIM_MEMORY_BACKGROUND is still delivered on Android 11
+    @Suppress("DEPRECATION") // TRIM_MEMORY_COMPLETE is still delivered on Android 11
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        // When the system is short of memory, give back the banner cache (it rebuilds in
-        // milliseconds) so the app in front, such as YouTube, gets the RAM.
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) repository.art.clear()
+        // The icon cache is well under 1 MB: dropping it whenever Home goes to the background
+        // only made the return to Home redraw every icon. Give it back only when the system
+        // is about to close Glass Home anyway.
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE) repository.art.clear()
     }
 
     override fun onDestroy() {
         unregisterReceiver(packageReceiver)
+        unregisterReceiver(screensaverReceiver)
         super.onDestroy()
     }
 

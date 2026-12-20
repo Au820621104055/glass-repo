@@ -71,6 +71,16 @@ object Cleaner {
     private val _approved = MutableStateFlow(false)
     val approved: StateFlow<Boolean> = _approved.asStateFlow()
 
+    /** "Clean after the screensaver". On unless the user turns it off. */
+    private val _afterScreensaver = MutableStateFlow(true)
+    val afterScreensaver: StateFlow<Boolean> = _afterScreensaver.asStateFlow()
+
+    /** The last automatic clean (after the screensaver), for the sheet's footnote. */
+    class AutoClean(val time: Long, val freedMemory: Long?)
+
+    private val _lastAuto = MutableStateFlow<AutoClean?>(null)
+    val lastAuto: StateFlow<AutoClean?> = _lastAuto.asStateFlow()
+
     private var loaded = false
 
     /** When Home came back to the front while the TV's prompt was up (0 = not yet). */
@@ -96,6 +106,50 @@ object Cleaner {
     fun setCacheClearing(context: Context, on: Boolean) {
         prefs(context.applicationContext).edit().putBoolean(KEY_CACHE, on).apply()
         _cacheClearing.value = on
+    }
+
+    fun setAfterScreensaver(context: Context, on: Boolean) {
+        prefs(context.applicationContext).edit().putBoolean(KEY_AFTER_DREAM, on).apply()
+        _afterScreensaver.value = on
+    }
+
+    /**
+     * The screensaver just ended. Ambient mode leaves ~100 MB behind (itself plus a WebView
+     * helper), so close idle apps a few seconds later, once the screen underneath is back.
+     * Only if the TV already trusts Glass Home: this never shows the TV's prompt.
+     */
+    fun onScreensaverStopped(context: Context) {
+        val app = context.applicationContext
+        loadPrefs(app)
+        if (!_approved.value || !_afterScreensaver.value || mutex.isLocked) return
+        scope.launch {
+            delay(3_000)
+            if (!mutex.tryLock()) return@launch
+            try {
+                val before = readMemory()?.second
+                val ran = try {
+                    LocalAdb.open(app).use { adb ->
+                        if (adb.handshake()) {
+                            adb.shell(AdbCommands.CLOSE_IDLE_APPS)
+                            true
+                        } else {
+                            false // no longer trusted: leave it to the user's next Clean now
+                        }
+                    }
+                } catch (e: IOException) {
+                    false
+                }
+                if (ran) {
+                    delay(1_500)
+                    val after = readMemory()?.second
+                    val freed = if (before != null && after != null) (after - before).coerceAtLeast(0) else null
+                    _lastAuto.value = AutoClean(System.currentTimeMillis(), freed)
+                    _stats.value = readStats(app)
+                }
+            } finally {
+                mutex.unlock()
+            }
+        }
     }
 
     /** Closes idle apps and, if turned on, clears app cache. Asks the TV once if needed. */
@@ -204,6 +258,7 @@ object Cleaner {
         if (loaded) return
         val p = prefs(context)
         _cacheClearing.value = p.getBoolean(KEY_CACHE, true)
+        _afterScreensaver.value = p.getBoolean(KEY_AFTER_DREAM, true)
         _approved.value = p.getBoolean(KEY_APPROVED, false)
         loaded = true
     }
@@ -215,6 +270,7 @@ object Cleaner {
     }
 
     private const val KEY_CACHE = "clear_cache"
+    private const val KEY_AFTER_DREAM = "after_screensaver"
     private const val KEY_APPROVED = "approved_once"
     private const val APPROVAL_TIMEOUT_MS = 90_000L
     private const val PROMPT_GRACE_MS = 3_000L

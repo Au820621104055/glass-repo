@@ -124,6 +124,9 @@ the default home screen. Press **Home** on the remote.
   - **Clean now** closes idle apps: the "cached" ones Android keeps in memory. The app on screen,
     music that's playing, voice search, casting and Google services keep running.
   - **Clear app cache too** (on by default) also deletes every app's cache files.
+  - **Clean after the screensaver** (on by default) closes idle apps 3 seconds after the
+    screensaver ends. Ambient mode leaves about 100 MB behind each time it runs. The sheet shows
+    the last automatic clean.
   - This TCL TV ignores close-app and cache requests from ordinary apps. Glass Home therefore uses
     the TV's own debugging service, and the first time the TV asks **"Allow USB debugging?"** for
     Glass Home. Tick **Always allow from this computer** and choose **Allow**.

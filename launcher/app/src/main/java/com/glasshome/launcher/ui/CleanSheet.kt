@@ -55,6 +55,11 @@ import com.glasshome.launcher.clean.formatSize
 
 const val KEY_CLEAN_NOW = "clean:now"
 const val KEY_CLEAN_CACHE = "clean:cache"
+const val KEY_CLEAN_AUTO = "clean:auto"
+
+/** Short time of day, e.g. "5:12 PM". */
+private fun timeOf(millis: Long): String =
+    java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(millis))
 
 /**
  * "Clean up", in the same glass sheet as Settings: live memory and storage cards, one big
@@ -68,9 +73,11 @@ fun CleanSheet(focus: FocusRegistry) {
     val phase by Cleaner.phase.collectAsStateWithLifecycle()
     val cacheOn by Cleaner.cacheClearing.collectAsStateWithLifecycle()
     val approved by Cleaner.approved.collectAsStateWithLifecycle()
+    val afterScreensaver by Cleaner.afterScreensaver.collectAsStateWithLifecycle()
+    val lastAuto by Cleaner.lastAuto.collectAsStateWithLifecycle()
     val busy = phase is CleanPhase.Cleaning || phase is CleanPhase.Approving
 
-    val order = listOf(KEY_CLEAN_NOW, KEY_CLEAN_CACHE)
+    val order = listOf(KEY_CLEAN_NOW, KEY_CLEAN_CACHE, KEY_CLEAN_AUTO)
     var index by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
@@ -127,7 +134,7 @@ fun CleanSheet(focus: FocusRegistry) {
             ) {
                 GlassText("Clean up", 28.sp, weight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
                 GlassText(
-                    text = "Close idle apps left in memory, and clear the cache files apps leave behind.",
+                    text = "Close idle apps and clear leftover cache files.",
                     size = 14.sp,
                     color = palette.textSecondary,
                     maxLines = 3,
@@ -176,7 +183,7 @@ fun CleanSheet(focus: FocusRegistry) {
                 )
                 StatusLine(phase)
 
-                SectionLabel("APP CACHE", Modifier.padding(start = 6.dp, top = 4.dp))
+                SectionLabel("OPTIONS", Modifier.padding(start = 6.dp, top = 4.dp))
                 Spacer(Modifier.height(6.dp))
                 SettingsRow(
                     label = "Clear app cache too",
@@ -186,11 +193,25 @@ fun CleanSheet(focus: FocusRegistry) {
                     onClick = { Cleaner.setCacheClearing(context, !cacheOn) },
                     glyph = Glyph.Trash,
                 )
+                Spacer(Modifier.height(10.dp))
+                SettingsRow(
+                    label = "Clean after the screensaver",
+                    value = if (afterScreensaver) "On" else "Off",
+                    focusRequester = focus[KEY_CLEAN_AUTO],
+                    onFocused = { index = 2 },
+                    onClick = { Cleaner.setAfterScreensaver(context, !afterScreensaver) },
+                    glyph = Glyph.Clock,
+                )
+                val auto = lastAuto
                 GlassText(
-                    text = if (approved) {
-                        "The app on screen, music, voice search, casting and Google services always keep running."
-                    } else {
-                        "The first time, the TV asks \u201CAllow USB debugging?\u201D for Glass Home. On this TV, only that lets an app close other apps and clear their cache."
+                    text = when {
+                        !approved ->
+                            "The first time, the TV asks \u201CAllow USB debugging?\u201D for Glass Home. On this TV, only that lets an app close other apps and clear their cache."
+                        auto != null ->
+                            "Last automatic clean: ${timeOf(auto.time)}" +
+                                (auto.freedMemory?.let { if (it >= 5L * 1024 * 1024) ", freed ${formatSize(it)}." else ", nothing to free." } ?: ".")
+                        else ->
+                            "The app on screen, music, voice search, casting and Google services always keep running."
                     },
                     size = 12.sp,
                     color = palette.textTertiary,
